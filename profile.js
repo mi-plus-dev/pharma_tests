@@ -1,19 +1,11 @@
-const PROFILE_PARENT = {
-  profile:'menu', profileRegister:'profile', profileConfirm:'profileRegister',
-  profileForgot:'profile', profileCode:'profileForgot', profilePassword:'profileCode', profileEdit:'profile'
-};
-let profileMessage = '';
+const PROFILE_PARENT = {profile:'menu', profileRegister:'profile', profileEdit:'profile'};
+const LEGACY_PROFILE_ROUTES = new Set(['profileConfirm','profileForgot','profileCode','profilePassword']);
 
 function resolveProfileRoute(route){
-  const challenge = profileAuth.challenge();
-  if(route !== 'profileConfirm' && route !== 'profileCode' && route !== 'profilePassword') profileAuth.cancel();
+  if(LEGACY_PROFILE_ROUTES.has(route)) route = 'profile';
   if(!Object.hasOwn(PROFILE_PARENT, route) || (profileAuth.remote && profileAuth.status!=='ready')) return route;
   if(profileAuth.current()) return route === 'profileEdit' ? route : 'profile';
-  if(route === 'profileEdit') return 'profile';
-  if(route === 'profileConfirm' && challenge?.purpose !== 'register') return 'profileRegister';
-  if((route === 'profileCode' || route === 'profilePassword') && challenge?.purpose !== 'recover') return 'profileForgot';
-  if(route === 'profilePassword' && !challenge.verified) return 'profileCode';
-  return route;
+  return route === 'profileEdit' ? 'profile' : route;
 }
 
 function profileNav(active){
@@ -37,39 +29,28 @@ function viewProfile(){
       ? `<p role="alert">${esc(profileAuth.loadError)}</p><button type="button" class="btn btn-primary" data-profile-action="retry">Повторить</button>`
       : '<p role="status">Загружаем профиль…</p>'}</section>${profileAuth.status==='error' && mode==='profile' ? studyPanel() : ''}`;
   }
-  const getCode=remote?'Отправить код на почту':'Получить тестовый код';
-  const account = profileAuth.current(), challenge = profileAuth.challenge();
+  const account = profileAuth.current();
   const form = (title, intro, fields, submit, extra='') => `<header class="page-head"><h1>${title}</h1>${intro ? `<p>${intro}</p>` : ''}</header>
     <form class="profile-form" data-profile-form="${mode}" method="post">
       ${fields}<p role="alert" class="profile-error" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">${submit}</button>${extra}</form>`;
-  const email = profileField('Почта','email','type="email" autocomplete="email" autocapitalize="none" maxlength="254" required');
-  const password = (fresh) => profileField(fresh?'Новый пароль (от 8 символов)':'Пароль','password',
+  const email = profileField('Почта для входа','email','type="email" autocomplete="username" autocapitalize="none" maxlength="254" required');
+  const password = (fresh) => profileField(fresh?'Пароль (от 8 символов)':'Пароль','password',
     `type="password" autocomplete="${fresh?'new-password':'current-password'}" maxlength="256" ${fresh?'minlength="8"':''} required`);
   const nick = (value='') => profileField('Ник (необязательно)','nick','autocomplete="nickname" maxlength="40"',value);
   const name = (value='') => profileField('Имя','name','autocomplete="name" maxlength="60" required',value);
-  const notice = profileMessage;
-  profileMessage = '';
   setTop(mode==='profile' ? {} : {back:'Назад'});
   switch(mode){
-    case 'profileRegister': return form('Создать профиль',remote?'Мы пришлём код подтверждения на вашу почту.':'Профиль сохранится в этом браузере. Для пробного входа придумайте отдельный пароль.',
-      name()+nick()+email+password(true),getCode);
-    case 'profileForgot': return form('Восстановить пароль',remote?'Введите почту, с которой вы зарегистрировались.':'Введите почту локального профиля. Тестовый код появится на следующем экране.',email,getCode);
-    case 'profileConfirm':
-    case 'profileCode': return form('Введите код',esc(challenge.email),
-      `<div class="profile-demo">${remote?'Проверьте почту и папку «Спам». Код из письма действует 10 минут.':`В демонстрационном режиме письмо не отправляется. Код действует 10 минут.<strong>${esc(challenge.code)}</strong>`}</div>`+
-      profileField('Шестизначный код','code','inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required'),
-      mode==='profileConfirm'?'Подтвердить и войти':'Подтвердить код',
-      '<button type="button" data-profile-action="resend" class="profile-link">Получить новый код</button>');
-    case 'profilePassword': return form('Новый пароль','После сохранения войдите с новым паролем.',password(true),'Сохранить пароль');
+    case 'profileRegister': return form('Создать профиль',
+      'Почта используется как логин. Сохраните пароль. Восстановление через почту недоступно.'+
+      (remote?'':' Профиль хранится в этом браузере.'),name()+nick()+email+password(true),'Зарегистрироваться');
     case 'profileEdit': return form('Редактировать профиль','',
       `<div class="profile-photo">${profileAvatar(account)}<label class="profile-field">Фото профиля<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label></div>
       <label class="profile-restore"><input type="checkbox" name="initials"> Использовать инициалы</label>`+
       name(account.name)+nick(account.nick),'Сохранить');
   }
-  if(!account) return form('Профиль',notice || (remote?'Войдите с почтой и паролем. Учиться можно и без профиля.':'Вход по почте на этом устройстве. Учиться можно и без профиля.'),
-    email+password(false),'Войти',profileLink('profileRegister','Создать профиль')+
-    '<button type="button" data-act="go" data-mode="profileForgot" class="profile-link">Забыли пароль?</button>') + studyPanel();
+  if(!account) return form('Профиль',remote?'Войдите с почтой и паролем. Учиться можно и без профиля.':'Вход по почте в этом браузере. Учиться можно и без профиля.',
+    email+password(false),'Войти',profileLink('profileRegister','Создать профиль')) + studyPanel();
   return `<header class="page-head"><h1>Профиль</h1></header>
     <section class="profile-panel"><div class="profile-identity">${profileAvatar(account)}<div><h2>${esc(account.name)}</h2>
     ${account.nick?`<p>@${esc(account.nick)}</p>`:''}<p>${esc(account.email)}</p></div></div>
@@ -101,17 +82,12 @@ document.addEventListener('submit', async event => {
   const value = key => String(data.get(key) || '').trim();
   const password = data.get('password');
   button.disabled = true; error.hidden = true;
-  let next = 'profile';
   try{
     switch(form.dataset.profileForm){
       case 'profile': await profileAuth.login(value('email'),password); break;
       case 'profileRegister':
         if(!value('name')) throw new Error('Введите имя.');
-        await profileAuth.register(value('name'),value('nick').replace(/^@+/,''),value('email'),password); next='profileConfirm'; break;
-      case 'profileConfirm': await profileAuth.verify(value('code')); break;
-      case 'profileForgot': await profileAuth.recover(value('email')); next='profileCode'; break;
-      case 'profileCode': await profileAuth.verify(value('code')); next='profilePassword'; break;
-      case 'profilePassword': await profileAuth.reset(password); profileMessage='Пароль обновлён. Войдите с новым паролем.'; break;
+        await profileAuth.register(value('name'),value('nick').replace(/^@+/,''),value('email'),password); break;
       case 'profileEdit': {
         const account = profileAuth.current();
         if(!account) throw new Error('Войдите в профиль ещё раз.');
@@ -123,7 +99,7 @@ document.addEventListener('submit', async event => {
         await profileAuth.update(account,values); break;
       }
     }
-    if(form.isConnected) go(next);
+    if(form.isConnected) go('profile');
   }catch(e){
     error.textContent=e.message; error.hidden=false;
   }finally{ button.disabled=false; }
@@ -135,10 +111,6 @@ document.addEventListener('click', async event=>{
   try{
     switch(button.dataset.profileAction){
       case 'retry': await profileAuth.load(); break;
-      case 'resend':
-        await profileAuth.resend();
-        if(button.isConnected){ render(); announce(profileAuth.remote?'Запрошено новое письмо':'Выдан новый тестовый код'); }
-        break;
       case 'logout': await profileAuth.logout(); go('profile'); break;
     }
   }catch(error){

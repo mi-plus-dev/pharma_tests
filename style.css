@@ -1000,8 +1000,6 @@ html.kb-open body .app{padding-bottom:calc(var(--vv-bottom, 0px) + 24px)}
 .profile-field .input{font-size:16px}
 .profile-link{display:block;margin:0 auto;min-height:44px;padding:8px 16px;border:0;background:transparent;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .profile-error{margin:0;color:var(--bad)}
-.profile-demo{padding:12px 14px;border-radius:12px;background:var(--inset)}
-.profile-demo strong{display:block;margin-top:6px;font-size:22px;letter-spacing:.16em;color:var(--ink)}
 .profile-panel h2,.profile-panel p{margin:0}
 .profile-panel h2{font-size:18px}
 .profile-panel p{color:var(--muted)}

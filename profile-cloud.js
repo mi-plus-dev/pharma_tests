@@ -2,24 +2,16 @@
 function createCloudProfileAuth(config){
   const url = config.url.replace(/\/$/, '');
   const sessionKey = 'pharma_cloud_v1:' + url;
-  const pendingKey = sessionKey + ':challenge';
+  try{ sessionStorage.removeItem(sessionKey + ':challenge'); }catch{}
   let account = null, clientPromise = null, status = 'idle', loadError = '', generation = 0;
   let signingOut = false;
-  function challenge(){
-    try{ return JSON.parse(sessionStorage.getItem(pendingKey)); }catch{ return null; }
-  }
-  function remember(value){
-    if(value) sessionStorage.setItem(pendingKey, JSON.stringify(value));
-    else sessionStorage.removeItem(pendingKey);
-  }
   function fail(error){
     const messages = {
       invalid_credentials:'Проверьте почту и пароль.',
-      otp_expired:'Код неверен или истёк. Запросите новый код.',
-      email_not_confirmed:'Сначала подтвердите почту. Можно повторить регистрацию, чтобы получить код.',
+      user_already_exists:'Профиль с этой почтой уже есть. Войдите с паролем.',
+      email_exists:'Профиль с этой почтой уже есть. Войдите с паролем.',
+      email_not_confirmed:'Подтверждение почты включено на сервере. Обратитесь к администратору.',
       weak_password:'Выберите более надёжный пароль.',
-      same_password:'Новый пароль должен отличаться от прежнего.',
-      over_email_send_rate_limit:'Слишком много писем. Попробуйте позже.',
       over_request_rate_limit:'Слишком много запросов. Попробуйте позже.'
     };
     throw new Error(messages[error.code || error.error_code] ||
@@ -63,7 +55,7 @@ function createCloudProfileAuth(config){
       const details=await response.json().catch(()=>({}));
       fail({...details,status:response.status});
     }
-    return path.startsWith('/auth/v1/logout') || response.status===204 ? null : response.json();
+    return response.status===204 ? null : response.json();
   }
   async function readProfile(session, values){
     const id = session.user.id;
@@ -94,13 +86,8 @@ function createCloudProfileAuth(config){
     }
     if(current===generation) window.dispatchEvent(new Event('profile-session-change'));
   }
-  async function recover(email){
-    const auth=await client();
-    data(await auth.resetPasswordForEmail(email));
-    remember({purpose:'recover',email});
-  }
   return {
-    remote:true, sessionKey, challenge, load,
+    remote:true, sessionKey, load,
     async studyRpc(name, args, owner){
       const auth=await client();
       const session=data(await auth.getSession()).session;
@@ -108,7 +95,7 @@ function createCloudProfileAuth(config){
       return request('/rest/v1/rpc/'+name,'POST',session?.access_token,args);
     },
     get status(){ return status; }, get loadError(){ return loadError; },
-    current:()=>account, cancel(){ if(challenge()) remember(null); },
+    current:()=>account,
     invalidate(){ generation++; account=null; status='idle'; },
     async login(email,password){
       const auth=await client();
@@ -117,41 +104,8 @@ function createCloudProfileAuth(config){
     async register(name,nick,email,password){
       const auth=await client();
       const result=data(await auth.signUp({email,password,options:{data:{name,nick}}}));
-      if(result.session){
-        await auth.signOut({scope:'local'});
-        throw new Error('Администратору нужно включить подтверждение почты.');
-      }
-      remember({purpose:'register',email});
-    },
-    recover,
-    async resend(){
-      const pending=challenge();
-      if(!pending) throw new Error('Начните заново.');
-      if(pending.purpose==='recover') return recover(pending.email);
-      const auth=await client();
-      data(await auth.resend({type:'signup',email:pending.email}));
-    },
-    async verify(code){
-      const pending=challenge();
-      if(!pending) throw new Error('Начните заново.');
-      const auth=await client();
-      if(pending.purpose==='recover'){
-        // Изолируем сессию восстановления от обычного входа.
-        const recovery=await request('/auth/v1/verify','POST',null,{type:'recovery',email:pending.email,token:code});
-        remember({...pending,verified:true,access:recovery.access_token});
-      }else{
-        const result=data(await auth.verifyOtp({email:pending.email,token:code,type:'signup'}));
-        remember(null);
-        await setAccount(result.session);
-      }
-    },
-    async reset(password){
-      const pending=challenge();
-      if(!pending?.verified || !pending.access) throw new Error('Подтвердите код восстановления.');
-      await request('/auth/v1/user','PUT',pending.access,{password});
-      remember(null);
-      // Пароль уже изменён, даже если сеть оборвалась при завершении сессии.
-      await request('/auth/v1/logout?scope=local','POST',pending.access).catch(()=>{});
+      if(!result.session) throw new Error('Сервер не выдал сессию. Администратору нужно отключить подтверждение почты.');
+      await setAccount(result.session);
     },
     async update(owner,values){
       const auth=await client(), session=data(await auth.getSession()).session;
@@ -165,7 +119,7 @@ function createCloudProfileAuth(config){
       signingOut=true;
       try{
         data(await auth.signOut({scope:'local'}));
-        generation++; account=null; remember(null);
+        generation++; account=null;
       }finally{ signingOut=false; }
     }
   };

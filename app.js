@@ -948,7 +948,7 @@ function restoreView(v = objOf(store.get(KEYS.view))){
   cardsBack = v.cardsBack==='groupList' ? 'groupList' : v.cardsBack==='tests' ? 'tests' : v.cardsBack==='myGroup' ? 'myGroup' : 'menu';   // «назад» с карточек: в список «Карточки» или в меню (старые 'topics'/'semester' ведут в недостижимые экраны)
   if(typeof v.grpId==='string') curGrp = v.grpId;
   grpBack = v.grpBack==='myrx' ? 'myrx' : 'menu';
-  let m = v.mode;
+  let m = LEGACY_PROFILE_ROUTES.has(v.mode) ? 'profile' : v.mode;
   if(m==='myrxEdit') m = 'myrx';   // черновик редактора не восстанавливается
   if(ORPHAN_MODES.has(m)) m = 'menu';
   // Первый запуск после перехода на единые блоки: прогресс старых блоков удаляется,
