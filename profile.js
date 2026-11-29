@@ -1,11 +1,12 @@
-const PROFILE_PARENT = {profile:'menu', profileRegister:'profile', profileEdit:'profile'};
-const LEGACY_PROFILE_ROUTES = new Set(['profileConfirm','profileForgot','profileCode','profilePassword']);
+const PROFILE_PARENT = {profile:'menu', profileRegister:'profile', profileConfirm:'profile', profileEdit:'profile'};
+const LEGACY_PROFILE_ROUTES = new Set(['profileForgot','profileCode','profilePassword']);
 
 function resolveProfileRoute(route){
   if(LEGACY_PROFILE_ROUTES.has(route)) route = 'profile';
   if(!Object.hasOwn(PROFILE_PARENT, route) || (profileAuth.remote && profileAuth.status!=='ready')) return route;
   if(profileAuth.current()) return route === 'profileEdit' ? route : 'profile';
-  return route === 'profileEdit' ? 'profile' : route;
+  if(route === 'profileEdit' || (route === 'profileConfirm' && !profileAuth.confirmationEmail?.())) return 'profile';
+  return route;
 }
 
 function profileNav(active){
@@ -42,8 +43,13 @@ function viewProfile(){
   setTop(mode==='profile' ? {} : {back:'Назад'});
   switch(mode){
     case 'profileRegister': return form('Создать профиль',
-      'Почта используется как логин. Сохраните пароль. Восстановление через почту недоступно.'+
-      (remote?'':' Профиль хранится в этом браузере.'),name()+nick()+email+password(true),'Зарегистрироваться');
+      remote?'Отправим шестизначный код на вашу почту.':'Профиль хранится в этом браузере.',
+      name()+nick()+email+password(true),remote?'Отправить код':'Зарегистрироваться');
+    case 'profileConfirm': return form('Подтвердите почту',
+      `Введите код из письма для ${esc(profileAuth.confirmationEmail())}. Если письма ещё нет, проверьте папку «Спам».`,
+      profileField('Шестизначный код','code','type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required'),
+      'Подтвердить и войти',
+      '<button type="button" class="profile-link" data-profile-action="resend">Отправить новый код</button><p role="status" hidden></p>');
     case 'profileEdit': return form('Редактировать профиль','',
       `<div class="profile-photo">${profileAvatar(account)}<label class="profile-field">Фото профиля<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label></div>
       <label class="profile-restore"><input type="checkbox" name="initials"> Использовать инициалы</label>`+
@@ -77,17 +83,19 @@ document.addEventListener('submit', async event => {
   if(!form.matches('[data-profile-form]')) return;
   event.preventDefault();
   const button = form.querySelector('[type="submit"]'), error = form.querySelector('[role="alert"]');
-  if(button.disabled) return;
+  if(button.disabled || form.querySelector('[data-profile-action=resend]')?.disabled) return;
   const data = new FormData(form);
   const value = key => String(data.get(key) || '').trim();
   const password = data.get('password');
   button.disabled = true; error.hidden = true;
+  let next = 'profile';
   try{
     switch(form.dataset.profileForm){
-      case 'profile': await profileAuth.login(value('email'),password); break;
+      case 'profile': next = await profileAuth.login(value('email'),password) || next; break;
       case 'profileRegister':
         if(!value('name')) throw new Error('Введите имя.');
-        await profileAuth.register(value('name'),value('nick').replace(/^@+/,''),value('email'),password); break;
+        next = await profileAuth.register(value('name'),value('nick').replace(/^@+/,''),value('email'),password) || next; break;
+      case 'profileConfirm': await profileAuth.confirmEmail(value('code')); break;
       case 'profileEdit': {
         const account = profileAuth.current();
         if(!account) throw new Error('Войдите в профиль ещё раз.');
@@ -99,21 +107,32 @@ document.addEventListener('submit', async event => {
         await profileAuth.update(account,values); break;
       }
     }
-    if(form.isConnected) go('profile');
+    if(form.isConnected) go(next);
   }catch(e){
     error.textContent=e.message; error.hidden=false;
   }finally{ button.disabled=false; }
 });
 document.addEventListener('click', async event=>{
   const button=event.target.closest('[data-profile-action]');
-  if(!button || button.disabled) return;
+  if(!button || button.disabled || button.form?.querySelector('[type=submit]')?.disabled) return;
   button.disabled=true;
   try{
     switch(button.dataset.profileAction){
       case 'retry': await profileAuth.load(); break;
+      case 'resend': {
+        const form = button.form;
+        const status = form.querySelector('[role="status"]');
+        form.querySelector('[role="alert"]').hidden = true;
+        status.hidden = true;
+        await profileAuth.resendConfirmation();
+        status.textContent = 'Отправили новый код.';
+        status.hidden = false;
+        break;
+      }
       case 'logout': await profileAuth.logout(); go('profile'); break;
     }
   }catch(error){
+    if(!button.isConnected) return;
     const message=view.querySelector('[role="alert"]') || view.appendChild(document.createElement('p'));
     message.setAttribute('role','alert'); message.textContent=error.message; message.hidden=false;
   }finally{ button.disabled=false; }

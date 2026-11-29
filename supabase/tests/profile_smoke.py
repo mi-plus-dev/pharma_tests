@@ -1,7 +1,11 @@
-"""End-to-end check against a loopback-only app and Supabase."""
+"""End-to-end check against a loopback-only app, Supabase and Mailpit."""
+import json
 import os
+import re
 import secrets
+import time
 from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -14,6 +18,28 @@ def local_url(variable, default):
 
 
 app = local_url("PROFILE_TEST_APP", "http://127.0.0.1:3000")
+
+
+mail = local_url("PROFILE_TEST_MAIL", "http://127.0.0.1:54324")
+seen = set()
+
+
+def inbox(path):
+    with urlopen(mail + "/api/v1/" + path, timeout=5) as response:
+        return json.load(response)
+
+
+def mail_code(email, heading):
+    for _ in range(50):
+        for message in inbox("messages")["messages"]:
+            if message["ID"] in seen or email not in [to["Address"] for to in message["To"]]:
+                continue
+            body = inbox("message/" + message["ID"])["HTML"]
+            if heading in body:
+                seen.add(message["ID"])
+                return re.search(r"<strong>([0-9]{6})</strong>", body).group(1)
+        time.sleep(0.2)
+    raise AssertionError("Expected verification email was not delivered")
 
 
 def click(page, label):
@@ -36,6 +62,16 @@ def register(page, email, password):
     click(page, "Профиль")
     click(page, "Создать профиль")
     fill(page, name="Участник", email=email, password=password)
+    submit(page)
+    expect(page.locator("h1")).to_have_text("Подтвердите почту")
+    assert not page.evaluate("profileAuth.current()")
+    page.reload()
+    expect(page.locator("h1")).to_have_text("Подтвердите почту")
+    code = mail_code(email, "Подтвердите почту")
+    fill(page, code="000000" if code != "000000" else "000001")
+    submit(page)
+    expect(page.get_by_role("alert")).to_contain_text("Код неверен")
+    fill(page, code=code)
     submit(page)
     expect(page.locator(".profile-identity")).to_contain_text(email)
     return page.evaluate("profileAuth.current().id")
@@ -80,11 +116,6 @@ def main():
         expect(second.locator(".profile-identity")).to_contain_text("Анна Петрова")
         click(second, "Выйти из профиля")
         expect(second.get_by_role("button", name="Забыли пароль?")).to_have_count(0)
-        click(second, "Создать профиль")
-        fill(second, name="Дубликат", email=email, password=password)
-        submit(second)
-        expect(second.get_by_role("alert")).to_contain_text("уже есть")
-        second.locator("#backBtn").click()
         fill(second, email=email, password="wrong-password")
         submit(second)
         expect(second.get_by_role("alert")).to_contain_text("Проверьте")
@@ -93,7 +124,7 @@ def main():
         expect(second.locator(".profile-avatar")).to_have_text("АП")
         assert not errors, errors
         browser.close()
-    print("PASS: immediate signup, profile edits, owner-only access, second browser, duplicate signup, invalid password")
+    print("PASS: email confirmation, profile edits, owner-only access, second browser, invalid password")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,19 @@
 function createCloudProfileAuth(config){
   const url = config.url.replace(/\/$/, '');
   const sessionKey = 'pharma_cloud_v1:' + url;
-  try{ sessionStorage.removeItem(sessionKey + ':challenge'); }catch{}
+  const confirmationKey = sessionKey + ':confirmation-email';
+  let pendingEmail = '';
+  try{
+    sessionStorage.removeItem(sessionKey + ':challenge');
+    pendingEmail = sessionStorage.getItem(confirmationKey) || '';
+  }catch{}
+  function rememberConfirmation(email){
+    pendingEmail = email;
+    try{
+      if(email) sessionStorage.setItem(confirmationKey,email);
+      else sessionStorage.removeItem(confirmationKey);
+    }catch{}
+  }
   let account = null, clientPromise = null, status = 'idle', loadError = '', generation = 0;
   let signingOut = false;
   function fail(error){
@@ -10,7 +22,8 @@ function createCloudProfileAuth(config){
       invalid_credentials:'Проверьте почту и пароль.',
       user_already_exists:'Профиль с этой почтой уже есть. Войдите с паролем.',
       email_exists:'Профиль с этой почтой уже есть. Войдите с паролем.',
-      email_not_confirmed:'Подтверждение почты включено на сервере. Обратитесь к администратору.',
+      otp_expired:'Код неверен или истёк. Проверьте код или запросите новый.',
+      over_email_send_rate_limit:'Слишком много писем. Попробуйте позже.',
       weak_password:'Выберите более надёжный пароль.',
       over_request_rate_limit:'Слишком много запросов. Попробуйте позже.'
     };
@@ -96,16 +109,43 @@ function createCloudProfileAuth(config){
     },
     get status(){ return status; }, get loadError(){ return loadError; },
     current:()=>account,
+    confirmationEmail:()=>pendingEmail,
     invalidate(){ generation++; account=null; status='idle'; },
     async login(email,password){
       const auth=await client();
-      await setAccount(data(await auth.signInWithPassword({email,password})).session);
+      email = email.trim().toLowerCase();
+      const result = await auth.signInWithPassword({email,password});
+      if(result.error?.code==='email_not_confirmed'){
+        rememberConfirmation(email);
+        return 'profileConfirm';
+      }
+      const {session} = data(result);
+      rememberConfirmation('');
+      await setAccount(session);
     },
     async register(name,nick,email,password){
-      const auth=await client();
-      const result=data(await auth.signUp({email,password,options:{data:{name,nick}}}));
-      if(!result.session) throw new Error('Сервер не выдал сессию. Администратору нужно отключить подтверждение почты.');
-      await setAccount(result.session);
+      const auth = await client();
+      email = email.trim().toLowerCase();
+      const result = data(await auth.signUp({email,password,options:{data:{name,nick}}}));
+      if(result.session){
+        data(await auth.signOut({scope:'local'}));
+        throw new Error('В настройках сервера нужно включить подтверждение почты.');
+      }
+      rememberConfirmation(email);
+      return 'profileConfirm';
+    },
+    async resendConfirmation(){
+      if(!pendingEmail) throw new Error('Начните регистрацию заново.');
+      const auth = await client();
+      data(await auth.resend({type:'signup',email:pendingEmail}));
+    },
+    async confirmEmail(code){
+      if(!pendingEmail) throw new Error('Начните регистрацию заново.');
+      const auth = await client();
+      const {session} = data(await auth.verifyOtp({email:pendingEmail,token:code,type:'signup'}));
+      if(!session) throw new Error('Не удалось войти. Откройте профиль и войдите с паролем.');
+      rememberConfirmation('');
+      await setAccount(session);
     },
     async update(owner,values){
       const auth=await client(), session=data(await auth.getSession()).session;
@@ -119,7 +159,7 @@ function createCloudProfileAuth(config){
       signingOut=true;
       try{
         data(await auth.signOut({scope:'local'}));
-        generation++; account=null;
+        generation++; account=null; rememberConfirmation('');
       }finally{ signingOut=false; }
     }
   };
