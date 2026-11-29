@@ -2,14 +2,21 @@
 import os
 import secrets
 from playwright.sync_api import expect, sync_playwright
-from profile_smoke import app, register
+from profile_smoke import app, click, fill, register, submit, upload_avatar
 
 
 def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         owner_page = browser.new_page()
-        owner = register(owner_page, f"rank-{secrets.token_hex(8)}@example.test", secrets.token_urlsafe(18))
+        email = f"rank-{secrets.token_hex(8)}@example.test"
+        nick = "rank-" + secrets.token_hex(4)
+        owner = register(owner_page, email, secrets.token_urlsafe(18))
+        click(owner_page, "Редактировать профиль")
+        fill(owner_page, name="Участник", nick=nick)
+        upload_avatar(owner_page)
+        submit(owner_page)
+        avatar = owner_page.locator(".profile-identity img").get_attribute("src")
         # Use the normal answer handler, including its double-submit protection.
         owner_page.evaluate("""()=>{
           go('write');
@@ -34,9 +41,26 @@ def main():
         public = browser.new_page()
         public.goto(app)
         public.get_by_role("button", name="Рейтинг", exact=True).click()
-        expect(public.locator(".rank-podium")).to_contain_text("Участник")
+        public.get_by_role("button", name="Открыть профиль: " + nick, exact=False).click()
+        dialog = public.get_by_role("dialog")
+        expect(dialog).to_contain_text("Участник")
+        expect(dialog).to_contain_text("@" + nick)
+        expect(dialog).not_to_contain_text(email)
+        expect(dialog.locator(".profile-avatar img")).to_have_attribute("src", avatar)
+        expect(dialog.locator("dd")).to_have_text(["1", "2 дня", "1"])
+        fields = public.evaluate("async id => Object.keys((await profileAuth.studyRpc('study_member_profile',{member:id}))[0])", owner)
+        assert set(fields) == {"name", "nick", "avatar", "recipes", "streak", "mistakes"}
+        click(public, "Закрыть")
         public.get_by_role("button", name="Серия", exact=True).click()
         expect(public.locator(".rank-podium")).to_contain_text("2 дня")
+        # During a staged rollout the old ranking can still show the selected result.
+        public.route("**/rpc/study_leaderboard_members", lambda route: route.fulfill(
+            status=404, content_type="application/json", body='{"code":"PGRST202"}'
+        ))
+        click(public, "Рецепты")
+        public.get_by_role("button", name="Посмотреть результат: " + nick).click()
+        expect(public.get_by_role("dialog").locator("dd")).to_have_text(["1"])
+        click(public, "Закрыть")
         second = browser.new_page()
         register(second, f"rank-{secrets.token_hex(8)}@example.test", secrets.token_urlsafe(18))
         allowed = second.evaluate("""async owner=>{
@@ -44,6 +68,14 @@ def main():
           catch{return false}
         }""", owner)
         assert not allowed
+        click(owner_page, "Редактировать профиль")
+        fill(owner_page, name=email, nick=email)
+        submit(owner_page)
+        expect(owner_page.locator(".profile-identity")).to_contain_text("@" + email)
+        masked = second.evaluate("id=>profileAuth.studyRpc('study_member_profile',{member:id})", owner)
+        assert masked[0]["name"] == "Участник" and not masked[0]["nick"]
+        own_public = second.evaluate("id=>profileAuth.studyRpc('study_member_profile',{member:id})", second.evaluate("studyOwner()"))
+        assert own_public == []
         assert second.evaluate("profileAuth.studyRpc('my_study_stats',{})") == []
         browser.close()
     print("PASS: built-in answer, idempotency, streaks, public ranking and ownership")

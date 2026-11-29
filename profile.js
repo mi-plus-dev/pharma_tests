@@ -42,9 +42,9 @@ function viewProfile(){
   setTop(mode==='profile' ? {} : {back:'Назад'});
   switch(mode){
     case 'profileRegister': return form('Создать профиль',
-      'Почта используется как логин. Сохраните пароль. Восстановление через почту недоступно.'+
+      'Почта видна только вам и служит логином. Имя, ник и аватар видны участникам и гостям в рейтинге. Сохраните пароль. Восстановление через почту недоступно.'+
       (remote?'':' Профиль хранится в этом браузере.'),name()+nick()+email+password(true),'Зарегистрироваться');
-    case 'profileEdit': return form('Редактировать профиль','',
+    case 'profileEdit': return form('Редактировать профиль','В рейтинге видны имя, ник и аватар. Почта видна только вам.',
       `<div class="profile-photo">${profileAvatar(account)}<label class="profile-field">Фото профиля<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label></div>
       <label class="profile-restore"><input type="checkbox" name="initials"> Использовать инициалы</label>`+
       name(account.name)+nick(account.nick),'Сохранить');

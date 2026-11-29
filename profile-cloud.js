@@ -53,6 +53,7 @@ function createCloudProfileAuth(config){
     }catch{ throw new Error('Нет связи с сервером. Проверьте интернет и повторите попытку.'); }
     if(!response.ok){
       const details=await response.json().catch(()=>({}));
+      if(details.code==='PGRST202' && path==='/rest/v1/rpc/study_leaderboard_members') return null;
       fail({...details,status:response.status});
     }
     return response.status===204 ? null : response.json();

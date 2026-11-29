@@ -79,8 +79,8 @@ function syncStudy(owner){
 function metricNumber(key,n){
   return Number(n).toLocaleString('ru-RU')+(key==='streak' ? ' '+plural(n,'день','дня','дней') : '');
 }
-function statsGrid(stats){
-  return Object.entries(STUDY_METRICS).map(([key,m])=>`<div><dt>${m.label}</dt><dd>${metricNumber(key,stats[key] || 0)}</dd></div>`).join('');
+function statsGrid(stats,keys=Object.keys(STUDY_METRICS)){
+  return keys.map(key=>`<div><dt>${STUDY_METRICS[key].label}</dt><dd>${metricNumber(key,stats[key] || 0)}</dd></div>`).join('');
 }
 function studyPanel(){
   const owner=studyOwner(), remote=profileAuth.remote && owner;
@@ -110,11 +110,15 @@ function studyPanel(){
     <dl class="profile-stats">${statsGrid((remote && store.get(cacheKey)) || local)}</dl>
     <small>${remote?'Синхронизация…':owner?'На этом устройстве':'Гостевой прогресс на этом устройстве'}</small></section>`;
 }
+function publicLabel(value){
+  return /[^\s@]+@[^\s@]+/.test(value || '') ? '' : String(value || '').trim();
+}
 function localLeaders(metric){
   const owner=studyOwner();
   return studyKeys(profileAuth.prefix).map(key=>store.get(key)).filter(a=>a?.email).map(a=>{
     const stats=summarizeStudy(studyRecords(a.email));
-    return {id:a.email,display_name:a.nick || a.name,score:stats[metric],attempts:stats.attempts,mine:a.email===owner};
+    const name=publicLabel(a.name) || 'Участник', nick=publicLabel(a.nick);
+    return {id:a.email,profile:{name,nick,avatar:a.avatar,...stats},display_name:nick || name,score:stats[metric],attempts:stats.attempts,mine:a.email===owner};
   }).filter(row=>row.attempts && (metric==='mistakes' || row.score>0))
     .sort((a,b)=>(metric==='mistakes'?a.score-b.score:b.score-a.score) || b.attempts-a.attempts || a.id.localeCompare(b.id));
 }
@@ -122,12 +126,32 @@ let rankingMetric='recipes';
 function rankMember(row,index,metric){
   const placement=index+1, podium=placement<=3;
   const className=podium?'podium-member place-'+placement:'rank-row';
-  const name=String(row.display_name), initials=name.trim().split(/\s+/u).slice(0,2).map(s=>Array.from(s)[0]).join('');
+  const name=publicLabel(row.display_name) || 'Участник', initials=name.trim().split(/\s+/u).slice(0,2).map(s=>Array.from(s)[0]).join('');
   const identity=`<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
   const score=`<b class="rank-score">${metricNumber(metric,row.score)}</b>`;
-  return `<li class="${className}" value="${placement}">${podium
+  const action=row.profile || row.member_id ? 'Открыть профиль' : 'Посмотреть результат';
+  const open=`<button type="button" class="rank-open" aria-haspopup="dialog" aria-label="${action}: ${esc(name)}, место ${placement}"></button>`;
+  return `<li class="${className}" value="${placement}">${open}${podium
     ? `<span class="rank-avatar" aria-hidden="true">${esc(initials)}</span>${identity}${score}<span class="rank-step" aria-label="Место ${placement}">${placement}</span>`
     : `<span class="rank-position">${placement}</span>${identity}${score}`}</li>`;
+}
+async function openRankProfile(row,metric){
+  if(!row.profile && !row.member_id){
+    const name=publicLabel(row.display_name) || 'Участник';
+    openSheet(`<h2 class="sheet-title" id="sheetTitle">${esc(name)}</h2>
+      <dl class="profile-stats">${statsGrid({[metric]:row.score},[metric])}</dl>${CLOSE_BTN}`);
+    return;
+  }
+  openSheet(`<h2 class="sheet-title" id="sheetTitle">Профиль участника</h2>
+    <section class="rank-profile-body" aria-live="polite">Загружаем профиль…</section>${CLOSE_BTN}`);
+  const body=sheetRoot.querySelector('.rank-profile-body');
+  try{
+    const account=row.profile || (await profileAuth.studyRpc('study_member_profile',{member:row.member_id}))[0];
+    if(!body.isConnected) return;
+    if(!account){ body.textContent='Профиль больше не доступен в рейтинге.'; return; }
+    body.innerHTML=`<div class="profile-identity">${profileAvatar(account)}<div><h3>${esc(account.name)}</h3>
+      ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div><dl class="profile-stats">${statsGrid(account)}</dl>`;
+  }catch{ if(body.isConnected) body.textContent='Не удалось загрузить профиль. Откройте его ещё раз.'; }
 }
 async function loadRanking(container,metric,offset=0){
   const status=container.querySelector('[role=status]'), more=container.querySelector('[data-rank-more]');
@@ -136,13 +160,16 @@ async function loadRanking(container,metric,offset=0){
     let rows;
     if(profileAuth.remote){
       await syncStudy(studyOwner());
-      rows=await profileAuth.studyRpc('study_leaderboard',{metric,start_at:offset});
+      const args={metric,start_at:offset};
+      rows=await profileAuth.studyRpc('study_leaderboard_members',args) ?? await profileAuth.studyRpc('study_leaderboard',args);
     }else rows=localLeaders(metric).slice(offset,offset+21);
     if(!container.isConnected) return;
     const podium=container.querySelector('.rank-podium'), list=container.querySelector('.rank-list');
     rows.slice(0,20).forEach((row,i)=>{
       const index=offset+i;
-      (index<3?podium:list).insertAdjacentHTML('beforeend',rankMember(row,index,metric));
+      const target=index<3 ? podium : list;
+      target.insertAdjacentHTML('beforeend',rankMember(row,index,metric));
+      target.lastElementChild.querySelector('.rank-open').addEventListener('click',()=>openRankProfile(row,metric));
     });
     status.textContent=rows.length || offset ? '' : 'Пока нет результатов по этому показателю.';
     more.hidden=rows.length<=20;

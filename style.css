@@ -1042,3 +1042,10 @@ html.kb-open body .app{padding-bottom:calc(var(--vv-bottom, 0px) + 24px)}
 .rank-position{font-variant-numeric:tabular-nums;color:var(--muted)}
 .ranking-results [data-rank-more]{width:100%;margin-top:16px}
 @media(max-width:380px){.profile-nav button{flex-direction:column;gap:2px;font-size:12px}.study-panel .profile-stats{grid-template-columns:1fr}.study-panel .profile-stats div{flex-direction:row;justify-content:space-between;align-items:center}}
+
+.podium-member,.rank-row{position:relative}
+.rank-open{position:absolute;inset:0;z-index:1;width:100%;height:100%;border:0;border-radius:8px;background:transparent;cursor:pointer}
+.rank-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rank-open:is(:hover,:focus-visible)~.rank-name{text-decoration:underline;text-underline-offset:3px}
+.rank-profile-body{display:grid;gap:16px;margin:16px 0}
+.rank-profile-body h3,.rank-profile-body p{margin:0;overflow-wrap:anywhere}

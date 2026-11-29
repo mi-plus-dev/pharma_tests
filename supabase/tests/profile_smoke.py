@@ -1,4 +1,5 @@
 """End-to-end check against a loopback-only app and Supabase."""
+import base64
 import os
 import secrets
 from urllib.parse import urlsplit
@@ -55,6 +56,16 @@ def profile_request(page, method, user_id, authenticated=True):
     }""", [method, user_id, authenticated])
 
 
+def upload_avatar(page):
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8"
+        "/x8AAwMCAO+aB1sAAAAASUVORK5CYII="
+    )
+    page.locator('[name="photo"]').set_input_files(
+        {"name": "avatar.png", "mimeType": "image/png", "buffer": png}
+    )
+
+
 def main():
     email = f"profile-{secrets.token_hex(8)}@example.test"
     second_email = f"profile-{secrets.token_hex(8)}@example.test"
@@ -68,8 +79,15 @@ def main():
         owner = register(first, email, password)
         click(first, "Редактировать профиль")
         fill(first, name="Анна Петрова", nick="anna")
+        upload_avatar(first)
         submit(first)
         expect(first.locator(".profile-identity")).to_contain_text("@anna")
+        avatar = first.locator(".profile-avatar img").get_attribute("src")
+        assert avatar.startswith("data:image/jpeg;base64,")
+        first.reload()
+        click(first, "Профиль")
+        expect(first.locator(".profile-identity")).to_contain_text("Анна Петрова")
+        expect(first.locator(".profile-avatar img")).to_have_attribute("src", avatar)
         register(second, second_email, password)
         for method in ("GET", "PATCH"):
             assert profile_request(second, method, owner) == [200, []]
@@ -89,6 +107,11 @@ def main():
         submit(second)
         expect(second.get_by_role("alert")).to_contain_text("Проверьте")
         fill(second, password=password)
+        submit(second)
+        expect(second.locator(".profile-avatar img")).to_have_attribute("src", avatar)
+        expect(second.locator(".profile-identity")).to_contain_text("@anna")
+        click(second, "Редактировать профиль")
+        second.locator('[name="initials"]').check()
         submit(second)
         expect(second.locator(".profile-avatar")).to_have_text("АП")
         assert not errors, errors
