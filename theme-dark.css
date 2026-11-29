@@ -82,3 +82,5 @@ html[data-theme="dark"] .card .input{border-color:var(--edge)}
 html[data-theme="dark"] .card .input:focus{border-color:var(--accent)}
 html[data-theme="dark"] .card-study .fact{background:color-mix(in srgb,var(--paper) 98%,var(--ink))}
 html[data-theme="dark"] .btn-back{background:var(--card)}
+
+html[data-theme="dark"] .reset-button{background:color-mix(in srgb,var(--red) 24%,var(--card))}

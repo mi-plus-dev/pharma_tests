@@ -399,10 +399,10 @@ body{overscroll-behavior-y:none;-webkit-touch-callout:none}
 
 /* Общая кнопка сброса прогресса */
 .rx-wrap,.rx-subitem,.tile-wrap{position:relative}
-.reset-button{position:absolute;top:-9px;right:-1px;z-index:3;display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--red);border-radius:50%;background:color-mix(in srgb,var(--red) 24%,var(--card));color:var(--red)}
+.reset-button{position:absolute;top:-12px;right:-5px;z-index:3;display:grid;place-items:center;width:34px;height:34px;padding:0;border:2px solid var(--red);border-radius:50%;background:var(--card);color:var(--red);box-shadow:2px 2px 0 var(--hardc);transition:transform .15s,box-shadow .15s}
 .reset-button::after{content:"";position:absolute;inset:-5px -8px -7px;border-radius:50%}
-.reset-button:active{background:color-mix(in srgb,var(--red) 32%,var(--card))}
-.reset-button svg{width:19px;height:19px;stroke-width:2.4}
+.reset-button:active{transform:translate(2px,2px);box-shadow:none}
+.reset-button svg{width:17px;height:17px;stroke-width:2.4}
 .block-list{grid-template-columns:minmax(0,1fr)}
 .block-row{gap:8px;padding-block:10px}
 .block-row .rx-lbl{overflow-wrap:anywhere}
