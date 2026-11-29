@@ -611,8 +611,6 @@ const KEYS = {
   mistakes:'pharma_mistakes_v1',
   favQuiz:'pharma_fav_quiz_v1',
   favWrite:'pharma_fav_write_v1',
-  myQuiz:'pharma_my_quiz_v1',
-  myWrite:'pharma_my_write_v1',
   grpQuiz:'pharma_grp_quiz_v1',
   grpWrite:'pharma_grp_write_v1',
   view:'pharma_quiz_view_v1'
@@ -630,8 +628,6 @@ const SESSION = {
   mistakesWrite: {kind:'write',  dynamic:true, title:'Повторение'},
   favQuiz:       {kind:'choice', collection:'favoriteTests', title:'Тест'},
   favWrite:      {kind:'write', collection:'favoriteTests', title:'Впиши сам'},
-  myQuiz:        {kind:'choice', collection:'myTests', title:'Тест'},
-  myWrite:       {kind:'write', collection:'myTests', title:'Впиши сам'},
   grpQuiz:       {kind:'choice', block:true, grp:true, title:'Папка'},
   grpWrite:      {kind:'write',  block:true, grp:true, title:'Папка'},
   semQuiz:       {kind:'choice', sem:true},
@@ -650,11 +646,10 @@ const PARENT = {...PROFILE_PARENT, ranking:'menu', study:'studyList', writeBlock
   quiz:'examQuiz', write:'examWrite', studyList:'examQuiz', writeBlockList:'examWrite', examQuiz:'exam', examWrite:'exam',
   cardsMenu:'menu', groupList:'cardsMenu',
   favoriteTests:'tests', favQuiz:'favoriteTests', favWrite:'favoriteTests',
-  myTests:'tests', myQuiz:'myTests', myWrite:'myTests',
-  myrx:'myTests', myrxEdit:'myrx', myGroup:'menu', grpQuiz:'myGroup', grpWrite:'myGroup'};
+  myrx:'menu', myrxEdit:'myrx', myGroup:'tests', grpQuiz:'myGroup', grpWrite:'myGroup'};
 // Карточки возвращают к меню карточек, списку блоков или папке.
 let cardsBack = 'groupList';
-let grpBack = 'myTests';
+let grpBack = 'tests';
 let myrxEditBack = 'myrx';   // откуда открыт редактор рецепта: из «Мои рецепты» или из папки (тогда папка уже отмечена)
 // Экраны прежних версий: отдельные «Все экз. рецепты» / «По семестрам» / «По темам» (с вкладками сверху) и список блоков карточек.
 // Из меню в них больше не попасть, поэтому восстановление и перерисовка уводят оттуда на главный экран.
@@ -739,7 +734,7 @@ const kindOf = S => KIND[SESSION[S.mode].kind];
 const readAll = key => objOf(store.get(key));
 function itemsOf(mode, block){
   const cfg = SESSION[mode];
-  if(cfg.collection) return collectionItems(cfg.collection);
+  if(cfg.collection) return favoriteItems();
   if(cfg.grp) return myGrpPool(block);
   if(cfg.block) return BLOCKS[block].items;
   if(cfg.dynamic) return mistakeItems();
@@ -928,14 +923,13 @@ function favToggle(d){   // → true, если карточка теперь в 
   store.set(FAV_KEY, a);
   return i<0;
 }
-function collectionItems(collection){
-  if(collection==='myTests') return MY_ACTIVE.map(m=>m.d);
+function favoriteItems(){
   const favorites = new Set(favRead());
   return DB.filter(d=>favorites.has(d[0]));
 }
 let favSnap = null;
 function cardSet(k){
-  if(k==='fav') return {title:'Избранное', items:favSnap ??= collectionItems('favoriteTests')};
+  if(k==='fav') return {title:'Избранное', items:favSnap ??= favoriteItems()};
   if(k==='all') return {title:'Все карточки', items:DB.slice(0,BASE_LEN)};
   if(typeof k==='string' && k.startsWith('g_')){ const id = k.slice(2); return {num:0, title:myGrpName(id), items:myGrpPool(id)}; }
   return BLOCKS[k];
@@ -965,8 +959,9 @@ function restoreView(v = objOf(store.get(KEYS.view))){
   if(Number.isInteger(v.semIdx) && v.semIdx>=0 && v.semIdx<SEMESTERS.length) semIdx = v.semIdx;
   cardsBack = v.cardsKey==='all' || v.cardsKey==='fav' ? 'cardsMenu' : v.cardsBack==='myGroup' ? 'myGroup' : 'groupList';
   if(typeof v.grpId==='string') curGrp = v.grpId;
-  grpBack = v.grpBack==='myrx' ? 'myrx' : 'myTests';
+  grpBack = v.grpBack==='myrx' ? 'myrx' : 'tests';
   let m = LEGACY_PROFILE_ROUTES.has(v.mode) ? 'profile' : v.mode;
+  if(['myTests','myQuiz','myWrite'].includes(m)) m = 'tests';
   if(m==='myrxEdit') m = 'myrx';   // черновик редактора не восстанавливается
   if(ORPHAN_MODES.has(m)) m = 'menu';
   // Первый запуск после перехода на единые блоки: прогресс старых блоков удаляется,
@@ -1480,8 +1475,7 @@ function viewTests(){
     <div class="rx-rows">
       ${exams}
       ${row('data-act="go" data-mode="favoriteTests"', 'Избранные тесты', 'star')}
-      ${row('data-act="go" data-mode="myTests"', 'Мои тесты', 'pen')}
-    </div>`;
+    </div>${myGrpMenuHtml()}`;
 }
 function viewCardsMenu(){
   setTop({back:'Меню'});
@@ -1493,20 +1487,18 @@ function viewCardsMenu(){
       ${rxRow('data-act="openCardSet" data-key="fav"', 'Избранное', 'star')}
     </div>`;
 }
-function viewTestCollection(){
-  const mine = mode==='myTests', title = mine ? 'Мои тесты' : 'Избранные тесты';
-  const pool = collectionItems(mode);
+function viewFavoriteTests(){
+  const pool = favoriteItems();
   setTop({back:'Тесты'});
   const format = (m, icon, label) => {
     const progress = progressOf(loadSession(m));
     return tile({m, act:'openCollection', icon, title:label, meta:chip(progress), reset:progress && 'Сбросить прогресс'});
   };
-  return `<header class="page-head"><h1>${title}</h1></header>
+  return `<header class="page-head"><h1>Избранные тесты</h1></header>
     ${pool.length ? `<div class="list">
-      ${format(mine ? 'myQuiz' : 'favQuiz', ICON.choice, 'Тест')}
-      ${format(mine ? 'myWrite' : 'favWrite', ICON.pen, 'Впиши сам')}
-    </div>` : `<div class="empty"><p>${mine ? 'Добавьте рецепт, чтобы начать свои тесты.' : 'Нажмите звёздочку на карточке или в тесте, чтобы добавить препарат сюда.'}</p></div>`}
-    ${mine ? `<div class="rx-rows">${rxRow('data-act="go" data-mode="myrx"', 'Мои рецепты', 'pen')}</div>${myGrpMenuHtml()}` : ''}`;
+      ${format('favQuiz', ICON.choice, 'Тест')}
+      ${format('favWrite', ICON.pen, 'Впиши сам')}
+    </div>` : `<div class="empty"><p>Нажмите звёздочку на карточке или в тесте, чтобы добавить препарат сюда.</p></div>`}`;
 }
 
 // Тёмная тема: выбор хранится в localStorage, оформление — в theme-dark.css
@@ -1530,6 +1522,7 @@ function viewMenu(){
       ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'book')}
       ${row('data-act="go" data-mode="tests"', 'Тесты', 'cad')}
       ${withReset('mistakes', row('data-act="go" data-mode="mistakes"', 'Работа над ошибками', 'scis'))}
+      ${row('data-act="go" data-mode="myrx"', 'Мои рецепты', 'pen')}
       ${row('data-act="go" data-mode="reference"', 'Справочник', 'search')}
     </div>
     ${footerHtml()}
@@ -1786,7 +1779,7 @@ function viewSummary(S, cfg, t){
     primary = `<button class="btn btn-primary" type="button" data-act="restart">${cfg.block ? 'Пройти заново' : 'Новый круг'}</button>`;
     if(nm) after = '<button class="btn btn-secondary btn-block after" type="button" data-act="go" data-mode="mistakes">Работа над ошибками</button>';
   }
-  setTop({back: cfg.grp ? myGrpName(S.block) : cfg.block ? 'Блоки' : cfg.dynamic ? 'Ошибки' : cfg.sem ? semName(S.sem) : cfg.collection ? (cfg.collection==='myTests' ? 'Мои тесты' : 'Избранные тесты') : mode==='quiz' ? 'Тест' : 'Впиши сам', compact:true, score:t, progress:1});
+  setTop({back: cfg.grp ? myGrpName(S.block) : cfg.block ? 'Блоки' : cfg.dynamic ? 'Ошибки' : cfg.sem ? semName(S.sem) : cfg.collection ? 'Избранные тесты' : mode==='quiz' ? 'Тест' : 'Впиши сам', compact:true, score:t, progress:1});
   return `<article class="card" data-swipe>
     <h2 class="summary-title">${heading}</h2>
     <div class="stats">
@@ -1810,7 +1803,7 @@ function viewSession(){
   const S = cur(), cfg = SESSION[S.mode], n = S.order.length, t = totals(S);
   if(S.pos >= n) return viewSummary(S, cfg, t);
   if(cfg.kind==='choice') ensureOpts(S);
-  const backLabel = cfg.grp ? myGrpName(S.block) : cfg.block ? 'Блоки' : cfg.dynamic ? 'Ошибки' : cfg.sem ? semName(S.sem) : cfg.collection ? (cfg.collection==='myTests' ? 'Мои тесты' : 'Избранные тесты') : mode==='quiz' ? 'Тест' : 'Впиши сам';
+  const backLabel = cfg.grp ? myGrpName(S.block) : cfg.block ? 'Блоки' : cfg.dynamic ? 'Ошибки' : cfg.sem ? semName(S.sem) : cfg.collection ? 'Избранные тесты' : mode==='quiz' ? 'Тест' : 'Впиши сам';
   setTop({back: backLabel, compact:true, score:t, progress:S.pos/n, count:`${S.pos+1} / ${n}`});
   const d = S.order[S.pos];
   const st = S.state[S.pos];
@@ -2596,7 +2589,7 @@ function myrxNoteHtml(raw){
     <button class="my-res-x" type="button" data-act="myrxNoteClose" aria-label="Скрыть сообщение">✕</button></div>`;
 }
 
-/* ===== Папки со своими рецептами: название, список в «Моих тестах», тесты и карточки по папке ===== */
+/* ===== Папки со своими рецептами: название, список в «Тестах», тесты и карточки по папке ===== */
 function myGrpLoad(){   // [Оптимизация 4] то же, что myrxLoad: разбор кэшируется, наружу уходит копия
   return loadCached(MYGRP_KEY, v => Array.isArray(v) ? v.filter(g => g && typeof g.id==='string' && /^[a-z0-9]{1,12}$/.test(g.id) && typeof g.name==='string' && g.name.trim())
     .map(g => ({id:g.id, name:g.name.trim().slice(0, 40)})) : [],
@@ -2609,14 +2602,14 @@ function myGrpName(id){
 function myGrpOk(){ return myGrpLoad().some(x => x.id===curGrp); }   // папка существует (пустая тоже открывается)
 const myGrpNewId = () => (Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 6)).slice(0, 12);
 function myGrpMenuHtml(){
-  const rows = myGrpLoad().filter(g => myGrpPool(g.id).length).map(g =>
+  const rows = myGrpLoad().map(g =>
     `<button class="rx-row" type="button" data-act="myGrpOpen" data-g="${esc(g.id)}"><span class="rx-lbl">${esc(g.name)}</span><span class="rx-ico rx-i-pen" aria-hidden="true"></span><span class="rx-go" aria-hidden="true">${ICON.chevron}</span></button>`).join('');
   return rows ? `<h2 class="rx-sec" style="margin-top:42px">Мои папки</h2><div class="rx-rows">${rows}</div>` : '';
 }
 // Экран папки: добавить рецепты, пройти тест / «Впиши сам» / карточки, посмотреть и убрать рецепты
 function viewMyGroup(){
   const g = myGrpLoad().find(x => x.id===curGrp), pool = g ? myGrpPool(g.id) : [];
-  setTop({back: grpBack==='myrx' ? 'Мои рецепты' : 'Мои тесты', title: g ? g.name : ''});
+  setTop({back: grpBack==='myrx' ? 'Мои рецепты' : 'Тесты', title: g ? g.name : ''});
   if(!g) return '';
   const tl = (m, icon, title) => { const p = progressOf(loadSession(m, g.id));
     return tile({act:'myGrpTest', m, i:g.id, icon, title, meta:chip(p), reset: p && 'Сбросить прогресс папки'}); };
@@ -2683,9 +2676,6 @@ function myGrpListHtml(){
     return `<div class="my-grp"><button class="my-grp-t my-grp-open" type="button" data-act="myGrpOpen" data-g="${esc(g.id)}"><b>${esc(g.name)}</b><small>${n ? myrxRecipes(n) : 'Пока пусто'}</small></button>
       <button class="my-grp-b" type="button" data-act="myGrpEdit" data-g="${esc(g.id)}" aria-label="Переименовать папку «${esc(g.name)}»">${ICON.pen}</button>
       <button class="my-grp-b" type="button" data-act="myGrpDel" data-g="${esc(g.id)}" aria-label="Удалить папку «${esc(g.name)}»">${MYRX_ICO.trash}</button></div>`; }).join('');
-  // TODO (обучение): добавить в обучение «Мои рецепты» два текста, убранных с экрана:
-  //  1) «Собирайте рецепты в папки: для каждой на главном экране появится кнопка с тестами и карточками.» (раньше показывался, пока папок нет);
-  //  2) «Откройте папку, чтобы добавить в неё рецепты.» (раньше показывался под списком папок).
   return `<div class="my-groups"><div class="my-grp-head"><h2>Папки</h2><button class="my-linkbtn" type="button" data-act="myGrpNew">+ Новая папка</button></div>${rows}</div>`;
 }
 let myGrpEditId = '';
@@ -2718,12 +2708,12 @@ function myGrpSave(){
 function myGrpDelete(id){
   const g = myGrpLoad().find(x => x.id===id); if(!g) return;
   const had = myrxLoad().some(r => r.tests.includes('g_' + id));
-  askConfirm('Удалить папку?', `Папка «${esc(g.name)}» пропадёт с главного экрана. Рецепты останутся в «Мои рецепты», но выйдут из неё.${had ? ' Прогресс тестов, куда входят ваши рецепты, будет сброшен.' : ''}`, 'Удалить', () => {
+  askConfirm('Удалить папку?', `Папка «${esc(g.name)}» пропадёт из списка тестов. Рецепты останутся в «Мои рецепты», но выйдут из неё.${had ? ' Прогресс тестов, куда входят ваши рецепты, будет сброшен.' : ''}`, 'Удалить', () => {
     const oldGroups = myGrpLoad(), oldRx = myrxLoad();
     if(!store.set(MYGRP_KEY, oldGroups.filter(x => x.id!==id))){ myrxStorageFail(); return; }
     if(had && !myrxStore(oldRx.map(r => ({...r, tests:r.tests.filter(t => t!=='g_' + id)})))){ store.set(MYGRP_KEY, oldGroups); myrxStorageFail(); return; }   // откат
     for(const m of ['grpQuiz', 'grpWrite']) clearSaved(m, id);
-    if(curGrp===id){ curGrp = ''; grpBack = 'myTests'; }
+    if(curGrp===id){ curGrp = ''; grpBack = 'tests'; }
     if(had) myrxApplied(undefined, true, []);
     else render();
   });
@@ -2813,7 +2803,7 @@ function myrxSelRefresh(){   // без перерисовки экрана: сп
 function myrxSelEnter(id){ myrxSel = {on:true, ids:new Set(id ? [id] : [])}; render(); }
 function myrxSelLeave(){ myrxSel = {on:false, ids:new Set()}; }
 function viewMyList(){
-  setTop({back:'Мои тесты', title:'Мои рецепты'});
+  setTop({back:'Меню', title:'Мои рецепты'});
   const list = myrxLoad(), sel = myrxSel.on;
   if(sel){ const have = new Set(list.map(r => r.id)); myrxSel.ids = new Set([...myrxSel.ids].filter(id => have.has(id))); }
   let note = ''; try{ note = myrxNoteHtml(sessionStorage.getItem(MYRX_NOTE)); sessionStorage.removeItem(MYRX_NOTE); }catch(_){}
@@ -3116,7 +3106,7 @@ function myrxCopyText(text){
   });
 }
 
-const VIEWS = {ranking:viewRanking, ...Object.fromEntries(Object.keys(PROFILE_PARENT).map(id => [id, viewProfile])), tests: viewTests, cardsMenu:viewCardsMenu, favoriteTests:viewTestCollection, myTests:viewTestCollection, semMenu: viewSemMenu, myGroup: viewMyGroup, myrx: viewMyList, myrxEdit: viewMyEdit, menu: viewMenu, exam: viewExam, examQuiz: viewExamScope, examWrite: viewExamScope, mistakes: viewMistakes, reference: viewReference, groupCards: viewCards,
+const VIEWS = {ranking:viewRanking, ...Object.fromEntries(Object.keys(PROFILE_PARENT).map(id => [id, viewProfile])), tests: viewTests, cardsMenu:viewCardsMenu, favoriteTests:viewFavoriteTests, semMenu: viewSemMenu, myGroup: viewMyGroup, myrx: viewMyList, myrxEdit: viewMyEdit, menu: viewMenu, exam: viewExam, examQuiz: viewExamScope, examWrite: viewExamScope, mistakes: viewMistakes, reference: viewReference, groupCards: viewCards,
   howto: viewHowTo};
 
 // Плавный подъём к началу страницы (около полсекунды, с замедлением к концу)
@@ -3428,7 +3418,7 @@ const ACTIONS = {
   },
   openMistakes: el => openMistakes(el.dataset.mode),
   reset: el => askReset(el.dataset.mode, el.dataset.i==null ? null : SESSION[el.dataset.mode]?.grp ? el.dataset.i : +el.dataset.i),
-  myGrpOpen: el => { curGrp = el.dataset.g || ''; grpBack = mode==='myrx' ? 'myrx' : 'myTests'; go('myGroup'); },
+  myGrpOpen: el => { curGrp = el.dataset.g || ''; grpBack = mode==='myrx' ? 'myrx' : 'tests'; go('myGroup'); },
   myGrpAdd: () => myGrpAddSheet(),
   myGrpAddGo: () => myGrpAddGo(),
   myGrpRemove: el => myGrpRemove(el.dataset.id),
