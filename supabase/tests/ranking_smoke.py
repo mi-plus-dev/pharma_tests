@@ -1,4 +1,4 @@
-"""Run against the same local Supabase and Mailpit setup as profile_smoke.py."""
+"""Run against the same local Supabase setup as profile_smoke.py."""
 import os
 import secrets
 from playwright.sync_api import expect, sync_playwright

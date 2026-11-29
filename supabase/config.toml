@@ -21,23 +21,12 @@ enable_signup = true
 enable_anonymous_sign_ins = false
 minimum_password_length = 8
 
-[auth.rate_limit]
-email_sent = 60
-
 [auth.email]
 enable_signup = true
-enable_confirmations = true
-otp_length = 6
-otp_expiry = 600
-max_frequency = "1m"
-
-[auth.email.template.confirmation]
-subject = "Код регистрации в приложении «Рецепты»"
-content_path = "./supabase/templates/confirmation.html"
+enable_confirmations = false
 
 [inbucket]
-enabled = true
-port = 54324
+enabled = false
 
 [studio]
 enabled = false
