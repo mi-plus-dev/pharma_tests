@@ -1,7 +1,7 @@
 // Одна запись на проверенный вопрос. Повторная синхронизация сохраняет тот же ключ.
 const STUDY_METRICS = {
   recipes:{label:'Верно написано рецептов',tab:'Рецепты',hint:'Полностью верные ответы в режиме «Впиши сам».'},
-  streak:{label:'Лучшая серия без ошибок',tab:'Серия',hint:'Дни подряд с проверенными ответами и без единой ошибки.'},
+  streak:{label:'Лучшая серия без ошибок',tab:'Серия',hint:'Дни подряд, в каждый из которых полностью пройден встроенный тест и не было ошибок.'},
   mistakes:{label:'Ошибочные ответы',tab:'Ошибки',hint:'Выше участники с меньшим числом ошибок. При равенстве учитывается число проверенных ответов.'}
 };
 const studyPrefix='pharma_answers_v1:';
@@ -28,33 +28,57 @@ function studyRecords(owner){
   const prefix=studyNamespace(owner);
   return studyKeys(prefix).map(key=>{
     const value=store.get(key);
-    if(!Array.isArray(value)) return null;
     const [run_id,position]=key.slice(prefix.length).split('/');
+    if(!Array.isArray(value) || position==='complete') return null;
     return {key,run_id,question:Number(position),study_day:value[0],written:!!(value[1]&1),correct:!!(value[1]&2),sent:!!(value[1]&4)};
   }).filter(Boolean);
+}
+function studyCompletions(owner){
+  const prefix=studyNamespace(owner);
+  return studyKeys(prefix).filter(key=>key.endsWith('/complete')).flatMap(key=>{
+    const value=store.get(key);
+    return Array.isArray(value) ? [{key,run_id:key.slice(prefix.length,-'/complete'.length),
+      study_day:value[0],questions:value[1],sent:!!value[2]}] : [];
+  });
 }
 function recordStudyAnswer(session,written,correct){
   const owner=studyOwner(), date=new Date();
   const day=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-  const key=studyNamespace(owner)+session.runId+'/'+session.pos;
-  if(store.has(key)) return;
-  if(!store.set(key,[day,Number(written)+2*Number(correct)])){
+  const prefix=studyNamespace(owner)+session.runId+'/';
+  const key=prefix+session.pos;
+  if(!MY_SET.has(session.order[session.pos]) && !store.has(key) &&
+     !store.set(key,[day,Number(written)+2*Number(correct)])){
     announce('Не удалось сохранить статистику на устройстве.');
     return;
   }
+
+  const config=SESSION[session.mode];
+  if(!config.dynamic && session.state.every(answer=>answer.checked) && !store.has(prefix+'complete')){
+    const questions=session.order.filter(drug=>!MY_SET.has(drug)).length;
+    if(questions>1 && !store.set(prefix+'complete',[day,questions])){
+      announce('Не удалось сохранить завершение теста на устройстве.');
+    }
+  }
   if(profileAuth.remote && owner) syncStudy(owner).catch(()=>{});
 }
-function summarizeStudy(records){
-  const days=new Map();
+function summarizeStudy(records,completions){
+  const wrongDays=new Set(), wrongRuns=new Set(), correctByRun=new Map();
   let recipes=0,mistakes=0,streak=0,consecutive=0,previous=null;
   for(const answer of records){
-    if(answer.correct && answer.written) recipes++;
-    if(!answer.correct) mistakes++;
-    days.set(answer.study_day,answer.correct && days.get(answer.study_day)!==false);
+    if(answer.correct){
+      if(answer.written) recipes++;
+      correctByRun.set(answer.run_id,(correctByRun.get(answer.run_id) || 0)+1);
+    }else{
+      mistakes++;
+      wrongDays.add(answer.study_day);
+      wrongRuns.add(answer.run_id);
+    }
   }
+  const days=new Set(completions.filter(run=>!wrongDays.has(run.study_day) && !wrongRuns.has(run.run_id) && correctByRun.get(run.run_id)===run.questions)
+    .map(run=>run.study_day));
   for(const day of [...days.keys()].sort()){
     const ordinal=Date.parse(day+'T00:00:00Z')/86400000;
-    consecutive=days.get(day) ? (ordinal===previous+1 ? consecutive+1 : 1) : 0;
+    consecutive=ordinal===previous+1 ? consecutive+1 : 1;
     streak=Math.max(streak,consecutive); previous=ordinal;
   }
   return {recipes,mistakes,streak,attempts:records.length};
@@ -66,11 +90,21 @@ function syncStudy(owner){
   const task=(async()=>{
     while(owner===studyOwner()){
       const batch=studyRecords(owner).filter(a=>!a.sent).slice(0,100);
-      if(!batch.length) break;
-      const answers=batch.map(({run_id,question,study_day,written,correct})=>({run_id,question,study_day,written,correct}));
-      await profileAuth.studyRpc('submit_study_answers',{account:owner,answers},owner);
-      for(const a of batch){
-        if(!store.set(a.key,[a.study_day,4+Number(a.written)+2*Number(a.correct)])) throw new Error('Недостаточно памяти.');
+      if(batch.length){
+        const answers=batch.map(({run_id,question,study_day,written,correct})=>({run_id,question,study_day,written,correct}));
+        await profileAuth.studyRpc('submit_study_answers',{account:owner,answers},owner);
+        for(const a of batch){
+          if(!store.set(a.key,[a.study_day,4+Number(a.written)+2*Number(a.correct)])) throw new Error('Недостаточно памяти.');
+        }
+        continue;
+      }
+      const completed=studyCompletions(owner).filter(run=>!run.sent).slice(0,100);
+      if(!completed.length) break;
+      const runs=completed.map(({run_id,study_day,questions})=>({run_id,study_day,questions}));
+      const saved=await profileAuth.studyRpc('submit_study_completions',{account:owner,runs},owner);
+      if(saved===null) break;
+      for(const run of completed){
+        if(!store.set(run.key,[run.study_day,run.questions,true])) throw new Error('Недостаточно памяти.');
       }
     }
   })().finally(()=>studySyncs.delete(owner));
@@ -84,8 +118,8 @@ function statsGrid(stats,keys=Object.keys(STUDY_METRICS)){
 }
 function studyPanel(){
   const owner=studyOwner(), remote=profileAuth.remote && owner;
-  const cacheKey='pharma_totals:'+studyNamespace(owner);
-  const local=summarizeStudy(studyRecords(owner));
+  const cacheKey='pharma_totals_v2:'+studyNamespace(owner);
+  const local=summarizeStudy(studyRecords(owner),studyCompletions(owner));
   if(remote) queueMicrotask(async()=>{
     const panel=document.getElementById('studyPanel');
     if(!panel) return;
@@ -106,7 +140,7 @@ function studyPanel(){
     }
   });
   return `<section class="profile-panel study-panel" id="studyPanel"><h2>Статистика обучения</h2>
-    <p>Только встроенные рецепты. Для серии нужен хотя бы один ответ за день и ни одной ошибки.</p>
+    <p>Для серии пройдите целиком хотя бы один встроенный тест за день. Засчитываются оба режима. Любая ошибка во встроенных рецептах прерывает серию.</p>
     <dl class="profile-stats">${statsGrid((remote && store.get(cacheKey)) || local)}</dl>
     <small>${remote?'Синхронизация…':owner?'На этом устройстве':'Гостевой прогресс на этом устройстве'}</small></section>`;
 }
@@ -116,7 +150,7 @@ function publicLabel(value){
 function localLeaders(metric){
   const owner=studyOwner();
   return studyKeys(profileAuth.prefix).map(key=>store.get(key)).filter(a=>a?.email).map(a=>{
-    const stats=summarizeStudy(studyRecords(a.email));
+    const stats=summarizeStudy(studyRecords(a.email),studyCompletions(a.email));
     const name=publicLabel(a.name) || 'Участник', nick=publicLabel(a.nick);
     return {id:a.email,profile:{name,nick,avatar:a.avatar,bio:a.bio,...stats},display_name:nick || name,score:stats[metric],attempts:stats.attempts,mine:a.email===owner};
   }).filter(row=>row.attempts && (metric==='mistakes' || row.score>0))

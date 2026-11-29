@@ -1112,7 +1112,7 @@ function check(){
   if(S.pos+1 > S.furthest) S.furthest = S.pos+1;
   checkedAt = Date.now();
   saveSession(S);
-  if(!SESSION[S.mode].grp && !MY_SET.has(dd)) recordStudyAnswer(S, isWrite, st.correct);
+  if(!SESSION[S.mode].grp) recordStudyAnswer(S, isWrite, st.correct);
   noteAnswer(S.order[S.pos], st.correct);
   const card = view.querySelector('.card');
   if(isWrite){

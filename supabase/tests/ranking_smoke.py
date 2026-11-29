@@ -27,18 +27,21 @@ def main():
         }""")
         owner_page.evaluate("""async()=>{await syncStudy(studyOwner());go('profile')}""")
         expect(owner_page.locator("#studyPanel small")).to_have_text("По всем устройствам")
-        expect(owner_page.locator("#studyPanel dd")).to_have_text(["1", "1 день", "0"])
+        expect(owner_page.locator("#studyPanel dd")).to_have_text(["1", "0 дней", "0"])
         summary = owner_page.evaluate("""async()=>{
-          const owner=studyOwner(),run_id=studyRunId();
-          const records=[['2024-04-01',true],['2024-04-02',true],['2024-04-03',true],['2024-04-03',false]];
-          const answers=records.map(([study_day,correct],question)=>({run_id,question,study_day,correct,written:false}));
+          const owner=studyOwner();
+          const runs=['2024-04-01','2024-04-02','2024-04-03'].map(study_day=>({run_id:studyRunId(),study_day,questions:2}));
+          const answers=runs.flatMap(({run_id,study_day},i)=>[0,1].map(question=>({
+            run_id,study_day,question,correct:i!==2 || question===0,written:false
+          })));
           const args={account:owner,answers};
           const first=await profileAuth.studyRpc('submit_study_answers',args,owner);
           const repeat=await profileAuth.studyRpc('submit_study_answers',args,owner);
+          await profileAuth.studyRpc('submit_study_completions',{account:owner,runs},owner);
           const [totals]=await profileAuth.studyRpc('my_study_stats',{},owner);
           return {first,repeat,totals};
         }""")
-        assert summary == {"first": 4, "repeat": 0, "totals": {"recipes": 1, "streak": 2, "mistakes": 1}}
+        assert summary == {"first": 6, "repeat": 0, "totals": {"recipes": 1, "streak": 2, "mistakes": 1}}
         public = browser.new_page()
         public.goto(app)
         public.get_by_role("button", name="Рейтинг", exact=True).click()
@@ -81,6 +84,30 @@ def main():
         own_public = second.evaluate("id=>profileAuth.studyRpc('study_member_profile',{member:id})", second.evaluate("studyOwner()"))
         assert own_public == []
         assert second.evaluate("profileAuth.studyRpc('my_study_stats',{})") == []
+        completed = second.evaluate("""async()=>{
+          const owner=studyOwner(), results=[];
+          for(const [block,mode] of ['study','writeBlock'].entries()){
+            openBlock(mode,block);
+            const run=cur();
+            const answer=pos=>{
+              run.pos=pos;
+              const d=run.order[pos], st=run.state[pos];
+              if(mode==='study') st.sel=rightOf(d);
+              else st.typed={latin:d[4].split(' (')[0],dose:d[1],group:d[3]};
+              check();
+            };
+            // Reaching the end with a skipped question cannot complete the test.
+            for(let pos=1;pos<run.order.length;pos++) answer(pos);
+            const before=studyCompletions(owner).length;
+            answer(0);
+            await syncStudy(owner);
+            const local=summarizeStudy(studyRecords(owner),studyCompletions(owner));
+            const [remote]=await profileAuth.studyRpc('my_study_stats',{},owner);
+            results.push([before,studyCompletions(owner).length,local.streak,remote.streak]);
+          }
+          return results;
+        }""")
+        assert completed == [[0, 1, 1, 1], [1, 2, 1, 1]]
         browser.close()
     print("PASS: built-in answer, idempotency, streaks, public ranking and ownership")
 
