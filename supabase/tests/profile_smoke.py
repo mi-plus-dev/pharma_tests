@@ -78,7 +78,7 @@ def main():
             page.on("pageerror", lambda error: errors.append(str(error)))
         owner = register(first, email, password)
         click(first, "Редактировать профиль")
-        fill(first, name="Анна Петрова", nick="anna")
+        fill(first, name="Анна Петрова", nick="anna", bio="Изучаю фармакологию")
         upload_avatar(first)
         submit(first)
         expect(first.locator(".profile-identity")).to_contain_text("@anna")
@@ -88,6 +88,7 @@ def main():
         click(first, "Профиль")
         expect(first.locator(".profile-identity")).to_contain_text("Анна Петрова")
         expect(first.locator(".profile-avatar img")).to_have_attribute("src", avatar)
+        expect(first.locator(".profile-bio p")).to_have_text("Изучаю фармакологию")
         register(second, second_email, password)
         for method in ("GET", "PATCH"):
             assert profile_request(second, method, owner) == [200, []]
@@ -96,6 +97,7 @@ def main():
         fill(second, email=email, password=password)
         submit(second)
         expect(second.locator(".profile-identity")).to_contain_text("Анна Петрова")
+        expect(second.locator(".profile-bio p")).to_have_text("Изучаю фармакологию")
         click(second, "Выйти из профиля")
         expect(second.get_by_role("button", name="Забыли пароль?")).to_have_count(0)
         click(second, "Создать профиль")

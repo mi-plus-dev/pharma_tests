@@ -60,7 +60,7 @@ function createCloudProfileAuth(config){
   }
   async function readProfile(session, values){
     const id = session.user.id;
-    const rows = await request('/rest/v1/profiles?select=id,name,nick,avatar&id=eq.'+encodeURIComponent(id),
+    const rows = await request('/rest/v1/profiles?id=eq.'+encodeURIComponent(id),
       values ? 'PATCH':'GET', session.access_token,values);
     if(rows.length!==1) throw new Error('Профиль не найден. Проверьте настройку базы данных.');
     return {...rows[0],email:session.user.email};

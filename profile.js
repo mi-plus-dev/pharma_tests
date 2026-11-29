@@ -16,6 +16,9 @@ function profileAvatar(account){
   const initials = account.name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
   return `<span class="profile-avatar" aria-hidden="true">${account.avatar ? `<img alt="" src="${esc(account.avatar)}">` : esc(initials)}</span>`;
 }
+function profileBio(bio){
+  return bio ? `<section class="profile-bio"><h3>Обо мне</h3><p>${esc(bio)}</p></section>` : '';
+}
 const profileLink = (route, label) => `<button type="button" class="btn btn-secondary btn-block" data-act="go" data-mode="${route}">${label}</button>`;
 function profileField(label, name, props, value=''){
   return `<label class="profile-field">${label}<input class="input" name="${name}" ${props} value="${esc(value)}"></label>`;
@@ -39,6 +42,9 @@ function viewProfile(){
     `type="password" autocomplete="${fresh?'new-password':'current-password'}" maxlength="256" ${fresh?'minlength="8"':''} required`);
   const nick = (value='') => profileField('Ник (необязательно)','nick','autocomplete="nickname" maxlength="40"',value);
   const name = (value='') => profileField('Имя','name','autocomplete="name" maxlength="60" required',value);
+  const bioField = () => remote && !Object.hasOwn(account,'bio') ? '' :
+    `<label class="profile-field">Обо мне <small>Текст виден в рейтинге · до 500 символов</small>
+       <textarea class="input" name="bio" rows="4" maxlength="500">${esc(account.bio || '')}</textarea></label>`;
   setTop(mode==='profile' ? {} : {back:'Назад'});
   switch(mode){
     case 'profileRegister': return form('Создать профиль',
@@ -47,13 +53,14 @@ function viewProfile(){
     case 'profileEdit': return form('Редактировать профиль','В рейтинге видны имя, ник и аватар. Почта видна только вам.',
       `<div class="profile-photo">${profileAvatar(account)}<label class="profile-field">Фото профиля<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label></div>
       <label class="profile-restore"><input type="checkbox" name="initials"> Использовать инициалы</label>`+
-      name(account.name)+nick(account.nick),'Сохранить');
+      name(account.name)+nick(account.nick)+bioField(),'Сохранить');
   }
   if(!account) return form('Профиль',remote?'Войдите с почтой и паролем. Учиться можно и без профиля.':'Вход по почте в этом браузере. Учиться можно и без профиля.',
     email+password(false),'Войти',profileLink('profileRegister','Создать профиль')) + studyPanel();
   return `<header class="page-head"><h1>Профиль</h1></header>
     <section class="profile-panel"><div class="profile-identity">${profileAvatar(account)}<div><h2>${esc(account.name)}</h2>
     ${account.nick?`<p>@${esc(account.nick)}</p>`:''}<p>${esc(account.email)}</p></div></div>
+    ${profileBio(account.bio)}
     ${profileLink('profileEdit','Редактировать профиль')}</section>
     ${studyPanel()}
     <button class="profile-link" type="button" data-profile-action="logout">Выйти из профиля</button>`;
@@ -93,6 +100,7 @@ document.addEventListener('submit', async event => {
         if(!account) throw new Error('Войдите в профиль ещё раз.');
         if(!value('name')) throw new Error('Введите имя.');
         const values = {name:value('name'),nick:value('nick').replace(/^@+/,'')};
+        if(data.has('bio')) values.bio=value('bio');
         const file = data.get('photo');
         if(data.has('initials')) values.avatar='';
         else if(file?.size) values.avatar=await profilePhoto(file);

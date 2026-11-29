@@ -118,7 +118,7 @@ function localLeaders(metric){
   return studyKeys(profileAuth.prefix).map(key=>store.get(key)).filter(a=>a?.email).map(a=>{
     const stats=summarizeStudy(studyRecords(a.email));
     const name=publicLabel(a.name) || 'Участник', nick=publicLabel(a.nick);
-    return {id:a.email,profile:{name,nick,avatar:a.avatar,...stats},display_name:nick || name,score:stats[metric],attempts:stats.attempts,mine:a.email===owner};
+    return {id:a.email,profile:{name,nick,avatar:a.avatar,bio:a.bio,...stats},display_name:nick || name,score:stats[metric],attempts:stats.attempts,mine:a.email===owner};
   }).filter(row=>row.attempts && (metric==='mistakes' || row.score>0))
     .sort((a,b)=>(metric==='mistakes'?a.score-b.score:b.score-a.score) || b.attempts-a.attempts || a.id.localeCompare(b.id));
 }
@@ -150,7 +150,7 @@ async function openRankProfile(row,metric){
     if(!body.isConnected) return;
     if(!account){ body.textContent='Профиль больше не доступен в рейтинге.'; return; }
     body.innerHTML=`<div class="profile-identity">${profileAvatar(account)}<div><h3>${esc(account.name)}</h3>
-      ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div><dl class="profile-stats">${statsGrid(account)}</dl>`;
+      ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div>${profileBio(account.bio)}<dl class="profile-stats">${statsGrid(account)}</dl>`;
   }catch{ if(body.isConnected) body.textContent='Не удалось загрузить профиль. Откройте его ещё раз.'; }
 }
 async function loadRanking(container,metric,offset=0){

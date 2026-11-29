@@ -34,7 +34,7 @@ const localProfileAuth = (() => {
       email = normalize(email);
       const duplicate = 'Профиль с этой почтой уже есть на устройстве. Войдите с паролем.';
       if(find(email)) throw new Error(duplicate);
-      const account = {name, email, nick, avatar:'', ...await credentials(password)};
+      const account = {name, email, nick, avatar:'', bio:'', ...await credentials(password)};
       await lock(email, () => {
         if(find(email)) throw new Error(duplicate);
         save(prefix + email, account);

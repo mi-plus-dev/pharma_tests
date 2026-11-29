@@ -28,7 +28,8 @@ TatNet предоставляет одну бесплатную базу на а
 2. Откройте **Studio** из карточки базы и войдите с данными Studio, указанными в этой карточке. В **SQL Editor** по очереди выполните полное содержимое миграций. Дождитесь успешного выполнения первой перед запуском второй.
    1. [Профили и политики доступа](migrations/20261127000100_profiles.sql)
    2. [Статистика и общий рейтинг](migrations/20261127000200_study_rankings.sql)
-   3. [Публичные профили участников рейтинга](migrations/20261129000100_public_rank_profiles.sql). Если первые две миграции уже установлены, выполните только третью.
+   3. [Публичные профили участников рейтинга](migrations/20261129000100_public_rank_profiles.sql). Пропустите миграции, которые уже применены.
+   4. [Описание «Обо мне»](migrations/20261129000200_profile_bio.sql)
 
    В управляемом Supabase TatNet миграции выполняются через Studio. Прямое подключение PostgreSQL, которое требуется команде `supabase db push`, в этом сервисе недоступно. [SQL Editor и подключение](https://docs.tatnet.ru/docs/platform/supabase-studio)
 3. В **Authentication → Settings → Providers → Email** включите регистрацию по почте и паролю. Оставьте **Confirm email** выключенным и задайте минимальную длину пароля 8 символов. В **URL Configuration** укажите Site URL `https://mi-plus-dev.github.io/pharma_tests/`. Для этого сценария SMTP и домен отправителя не требуются. [Настройки Authentication](https://docs.tatnet.ru/docs/platform/supabase-studio)

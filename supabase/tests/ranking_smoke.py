@@ -13,7 +13,8 @@ def main():
         nick = "rank-" + secrets.token_hex(4)
         owner = register(owner_page, email, secrets.token_urlsafe(18))
         click(owner_page, "Редактировать профиль")
-        fill(owner_page, name="Участник", nick=nick)
+        bio = "Учу латынь 🌿\nЛюблю <книги> и музыку"
+        fill(owner_page, name="Участник", nick=nick, bio=bio)
         upload_avatar(owner_page)
         submit(owner_page)
         avatar = owner_page.locator(".profile-identity img").get_attribute("src")
@@ -45,11 +46,12 @@ def main():
         dialog = public.get_by_role("dialog")
         expect(dialog).to_contain_text("Участник")
         expect(dialog).to_contain_text("@" + nick)
+        assert dialog.locator(".profile-bio p").text_content() == bio
         expect(dialog).not_to_contain_text(email)
         expect(dialog.locator(".profile-avatar img")).to_have_attribute("src", avatar)
         expect(dialog.locator("dd")).to_have_text(["1", "2 дня", "1"])
         fields = public.evaluate("async id => Object.keys((await profileAuth.studyRpc('study_member_profile',{member:id}))[0])", owner)
-        assert set(fields) == {"name", "nick", "avatar", "recipes", "streak", "mistakes"}
+        assert set(fields) == {"name", "nick", "avatar", "bio", "recipes", "streak", "mistakes"}
         click(public, "Закрыть")
         public.get_by_role("button", name="Серия", exact=True).click()
         expect(public.locator(".rank-podium")).to_contain_text("2 дня")
@@ -69,11 +71,13 @@ def main():
         }""", owner)
         assert not allowed
         click(owner_page, "Редактировать профиль")
-        fill(owner_page, name=email, nick=email)
+        fill(owner_page, name=email, nick=email, bio="")
         submit(owner_page)
         expect(owner_page.locator(".profile-identity")).to_contain_text("@" + email)
         masked = second.evaluate("id=>profileAuth.studyRpc('study_member_profile',{member:id})", owner)
         assert masked[0]["name"] == "Участник" and not masked[0]["nick"]
+        assert masked[0]["bio"] == ""
+        expect(owner_page.locator(".profile-bio")).to_have_count(0)
         own_public = second.evaluate("id=>profileAuth.studyRpc('study_member_profile',{member:id})", second.evaluate("studyOwner()"))
         assert own_public == []
         assert second.evaluate("profileAuth.studyRpc('my_study_stats',{})") == []
