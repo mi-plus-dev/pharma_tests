@@ -1490,14 +1490,14 @@ function viewCardsMenu(){
 function viewFavoriteTests(){
   const pool = favoriteItems();
   setTop({back:'Тесты'});
-  const format = (m, icon, label) => {
+  const format = (m, icon, label, desc) => {
     const progress = progressOf(loadSession(m));
-    return tile({m, act:'openCollection', icon, title:label, meta:chip(progress), reset:progress && 'Сбросить прогресс'});
+    return tile({m, act:'openCollection', icon, title:label, desc, meta:chip(progress), reset:progress && 'Сбросить прогресс'});
   };
-  return `<header class="page-head"><h1>Избранные тесты</h1></header>
+  return `<header class="page-head"><h1>Избранные тесты</h1>${pool.length ? `<p>В избранном ${count(pool.length)}</p>` : ''}</header>
     ${pool.length ? `<div class="list">
-      ${format('favQuiz', ICON.choice, 'Тест')}
-      ${format('favWrite', ICON.pen, 'Впиши сам')}
+      ${format('favQuiz', ICON.choice, 'Тест', 'Выберите дозу, путь введения и группу.')}
+      ${format('favWrite', ICON.pen, 'Впишите латинское название, концентрацию и группу.')}
     </div>` : `<div class="empty"><p>Нажмите звёздочку на карточке или в тесте, чтобы добавить препарат сюда.</p></div>`}`;
 }
 
