@@ -1289,6 +1289,7 @@ function chip(p){
 }
 const count = n => `${n} ${plural(n,'препарат','препарата','препаратов')}`;
 // Плитка режима или блока; reset — подпись кнопки сброса, если прогресс есть
+const WRITE_MODE_DESCRIPTION = 'Видно только название — латынь, концентрацию и группу вписываете сами.';
 function tile(o){
   const attrs = `data-mode="${o.m}"${o.i!=null ? ` data-i="${o.i}"` : ''}`;
   return `<div class="tile-wrap">
@@ -1555,7 +1556,7 @@ function viewSemMenu(){
   return `<header class="page-head"><h1>${name}</h1><p>В зачёте ${n} ${plural(n,'рецепт','рецепта','рецептов')}.</p></header>
     <div class="list">${
       one('semQuiz', ICON.choice, 'Тест', 'Выбираете дозу, путь введения и группу.')}${
-      one('semWrite', ICON.pen, 'Впиши сам', 'Видно только название — латынь, концентрацию и группу вписываете сами.')}
+      one('semWrite', ICON.pen, 'Впиши сам', WRITE_MODE_DESCRIPTION)}
     </div>`;
 }
 function viewExam(){
@@ -1563,7 +1564,7 @@ function viewExam(){
   return `<header class="page-head"><h1>Экзамен</h1></header>
     <div class="list">${
       tile({m:'examQuiz',  icon:ICON.choice, title:'Тест',       desc:'Выбираете дозу, путь введения и группу.'})}${
-      tile({m:'examWrite', icon:ICON.pen,    title:'Впиши сам',  desc:'Видно только название — латынь, концентрацию и группу вписываете сами.'})}
+      tile({m:'examWrite', icon:ICON.pen,    title:'Впиши сам',  desc:WRITE_MODE_DESCRIPTION})}
     </div>`;
 }
 // Объём: все рецепты подряд или по частям (темам)
@@ -2611,23 +2612,23 @@ function viewMyGroup(){
   const g = myGrpLoad().find(x => x.id===curGrp), pool = g ? myGrpPool(g.id) : [];
   setTop({back: grpBack==='myrx' ? 'Мои рецепты' : 'Тесты', title: g ? g.name : ''});
   if(!g) return '';
-  const tl = (m, icon, title) => { const p = progressOf(loadSession(m, g.id));
-    return tile({act:'myGrpTest', m, i:g.id, icon, title, meta:chip(p), reset: p && 'Сбросить прогресс папки'}); };
+  const tl = (m, icon, title, desc) => { const p = progressOf(loadSession(m, g.id));
+    return tile({act:'myGrpTest', m, i:g.id, icon, title, desc, meta:chip(p), reset: p && 'Сбросить прогресс папки'}); };
   const inside = myrxLoad().filter(r => r.tests.includes('g_' + g.id));
   const rows = inside.map(r => { const bad = myrxProblem(r), sub = [String(r.latin).trim(), String(r.group).trim()].filter(Boolean).join(' · ');
     return `<div class="my-grp${bad ? ' is-bad' : ''}"><div class="my-grp-t"><b>${esc(r.drug || r.latin || 'Без названия')}</b><small>${esc(bad ? 'Не хватает данных: в тестах не участвует' : sub)}</small></div>
       <button class="my-grp-b my-grp-rm" type="button" data-act="myGrpRemove" data-id="${esc(r.id)}" aria-label="Убрать «${esc(r.drug || r.latin)}» из папки">Убрать</button></div>`; }).join('');
   return `<header class="page-head"><h1>${esc(g.name)}</h1>${pool.length ? '' : '<p>Папка пока пуста.</p>'}</header>
-    <div class="my-newrow">
+    <div class="my-newrow folder-actions">
       <button class="btn btn-primary my-new" type="button" data-act="myGrpNewRx">+ Новый рецепт</button>
       <button class="btn btn-secondary my-new" type="button" data-act="myGrpAdd">Добавить из моих рецептов</button>
     </div>
-    ${pool.length ? `<div class="list">${
+    ${pool.length ? `<div class="list folder-modes">${
       tl('grpQuiz', ICON.choice, 'Тест')}${
-      tl('grpWrite', ICON.pen, 'Впиши сам')}${
+      tl('grpWrite', ICON.pen, 'Впиши сам', WRITE_MODE_DESCRIPTION)}${
       tile({act:'myGrpTest', m:'groupCards', i:g.id, icon:ICON.cards, title:'Карточки'})}
     </div>` : ''}
-    ${rows ? `<div class="label my-rows-h">Рецепты в папке · ${inside.length}</div>${rows}` : ''}`;
+    ${rows ? `<section class="folder-recipes"><h2 class="label my-rows-h">Рецепты в папке · ${inside.length}</h2>${rows}</section>` : ''}`;
 }
 // Окно «Добавить в папку»: рецепты, которых в папке ещё нет
 function myGrpAddSheet(){
