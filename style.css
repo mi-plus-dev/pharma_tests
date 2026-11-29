@@ -89,7 +89,6 @@ h1,h2,h3{font-family:var(--display)}
 .rx-row{position:relative;display:flex;align-items:center;width:100%;min-height:58px;padding:0 0 0 18px;border:2px solid var(--edge);border-radius:var(--r-md);overflow:hidden;background:var(--card);color:var(--ink);text-align:left;font-family:var(--sans);font-size:16px;font-weight:600;line-height:1.25;box-shadow:var(--shadow-sm);transition:transform .15s,box-shadow .15s,background .15s}
 @media (hover:hover){.rx-row:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--hardc)}}
 .rx-row:active{transform:translate(3px,3px);box-shadow:none}
-.rx-no{flex:none;display:grid;place-items:center;width:30px;height:30px;margin:0 12px 0 -4px;border:2px solid var(--edge);border-radius:50%;background:var(--paper);font-family:var(--display);font-size:12px;font-weight:800;color:var(--ink)}
 .rx-lbl{flex:1;min-width:0}
 .rx-ico{flex:none;width:72px;height:56px;margin:0 2px 0 4px;background:var(--ink);opacity:.9;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:var(--rx-icon-size,56px);mask-size:var(--rx-icon-size,56px)}
 .rx-i-cad{--rx-icon-size:64px;-webkit-mask-image:url("icons/cad.svg");mask-image:url("icons/cad.svg")}
@@ -97,14 +96,7 @@ h1,h2,h3{font-family:var(--display)}
 .rx-i-scis{--rx-icon-size:80px;-webkit-mask-image:url("icons/scis.svg");mask-image:url("icons/scis.svg")}
 .rx-i-search{--rx-icon-size:52px;-webkit-mask-image:url("icons/search.svg");mask-image:url("icons/search.svg")}
 .rx-i-clip{-webkit-mask-size:43px 49px;mask-size:43px 49px;-webkit-mask-image:url("icons/clip.svg");mask-image:url("icons/clip.svg")}
-.rx-chev{flex:none;display:grid;place-items:center;width:18px;height:18px;margin-right:0;color:var(--ink);transition:transform .22s ease}
-.rx-chev svg{width:16px;height:16px;stroke-width:2.4}
-.rx-row[aria-expanded="true"] .rx-chev{transform:rotate(180deg)}
 .rx-acc{display:grid;gap:14px}
-.rx-sub{display:grid;gap:12px;padding:0 5px 5px 14px}
-.rx-subitem .rx-row{min-height:50px;padding-left:14px;font-size:15px;background:var(--paper)}
-.rx-subitem:has(>.reset-button) .rx-row{padding-right:38px}
-@media (prefers-reduced-motion:reduce){.rx-chev{transition:none}}
 button,input{font:inherit;color:inherit;margin:0}
 button{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 button:disabled{cursor:default}
@@ -393,12 +385,11 @@ body{overscroll-behavior-y:none;-webkit-touch-callout:none}
 
 .rx-go{flex:none;display:grid;place-items:center;width:30px;height:30px;margin:0 8px 0 0;color:var(--ink)}
 .rx-go svg{width:20px;height:20px;stroke-width:2.6}
-.rx-row .rx-go:not(.rx-chev) svg{transform:rotate(-90deg)}
-.rx-chev.rx-go{width:30px;height:30px}
-.rx-chev.rx-go svg{width:20px;height:20px}
+
+.rx-row .rx-go svg{transform:rotate(-90deg)}
 
 /* Общая кнопка сброса прогресса */
-.rx-wrap,.rx-subitem,.tile-wrap{position:relative}
+.rx-wrap,.tile-wrap{position:relative}
 .reset-button{position:absolute;top:-12px;right:-5px;z-index:3;display:grid;place-items:center;width:34px;height:34px;padding:0;border:2px solid var(--red);border-radius:50%;background:var(--card);color:var(--red);box-shadow:2px 2px 0 var(--hardc);transition:transform .15s,box-shadow .15s}
 .reset-button::after{content:"";position:absolute;inset:-5px -8px -7px;border-radius:50%}
 .reset-button:active{transform:translate(2px,2px);box-shadow:none}
