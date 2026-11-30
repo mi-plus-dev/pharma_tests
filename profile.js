@@ -61,8 +61,9 @@ function viewProfile(){
       `<div class="profile-photo">${profileAvatar(account)}<div class="profile-photo-picker">
         <label class="profile-field">Фото профиля<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
         <small class="profile-photo-status" role="status"></small>
-      </div></div>
-      <label class="profile-restore"><input type="checkbox" name="initials"> Использовать инициалы</label>`+
+        <input type="hidden" name="removePhoto" value="">
+        ${account.avatar ? '<button type="button" class="profile-link profile-photo-remove" data-profile-action="togglePhoto">Убрать фото</button>' : ''}
+      </div></div>`+
       name(account.name)+nick(account.nick)+bioField(),'Сохранить');
   }
   if(welcome) return form('Вход в профиль','Войдите с почтой и паролем.',
@@ -99,19 +100,22 @@ function prepareProfilePhoto(file){
 document.addEventListener('change', async event=>{
   const field=event.target;
   const form=field.closest('[data-profile-form="profileEdit"]');
-  if(!form || !['photo','initials'].includes(field.name)) return;
+  if(!form || field.name!=='photo') return;
   const account=profileAuth.current();
   if(!account) return;
-  const input=form.elements.photo, initials=form.elements.initials;
+  const input=form.elements.photo, removal=form.elements.removePhoto;
   const file=input.files[0], status=form.querySelector('.profile-photo-status');
-  if(field===input && file) initials.checked=false;
+  if(file) removal.value='';
+  const remove=removal.value==='1';
+  const toggle=form.querySelector('[data-profile-action="togglePhoto"]');
+  if(toggle) toggle.textContent=remove ? 'Вернуть фото' : 'Убрать фото';
   const show=avatar=>{ form.querySelector('.profile-photo .profile-avatar').outerHTML=profileAvatar({...account,avatar}); };
-  show(initials.checked ? '' : account.avatar);
-  status.textContent='';
-  if(initials.checked || !file) return;
+  show(remove ? '' : account.avatar);
+  status.textContent=remove ? 'Фото будет убрано после сохранения.' : '';
+  if(!file) return;
 
   status.textContent='Подготавливаем фото…';
-  const current=()=>form.isConnected && input.files[0]===file && !initials.checked;
+  const current=()=>form.isConnected && input.files[0]===file;
   try{
     const avatar=await prepareProfilePhoto(file);
     if(!current()) return;
@@ -144,7 +148,7 @@ document.addEventListener('submit', async event => {
         const values = {name:value('name'),nick:value('nick').replace(/^@+/,'')};
         if(data.has('bio')) values.bio=value('bio');
         const file = form.elements.photo.files[0];
-        if(data.has('initials')) values.avatar='';
+        if(value('removePhoto')==='1') values.avatar='';
         else if(file) values.avatar=await prepareProfilePhoto(file);
         await profileAuth.update(account,values); break;
       }
@@ -160,6 +164,13 @@ document.addEventListener('click', async event=>{
   button.disabled=true;
   try{
     switch(button.dataset.profileAction){
+      case 'togglePhoto': {
+        const fields=button.form.elements;
+        fields.removePhoto.value=fields.removePhoto.value==='1' ? '' : '1';
+        fields.photo.value='';
+        fields.photo.dispatchEvent(new Event('change',{bubbles:true}));
+        break;
+      }
       case 'retry': await profileAuth.load(); break;
       case 'logout': await profileAuth.logout(); go('profile'); break;
     }

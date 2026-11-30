@@ -187,8 +187,7 @@ async function saveRankCache(metric,readers){
 }
 function rankIdentity(){
   const account=profileAuth.rankingIdentity?.();
-  return account ? `<span class="rank-avatar">${account.avatar ? `<img src="${esc(account.avatar)}" alt="">` : ''}</span>
-    <span>Вы · ${esc(account.name)}</span>` : '';
+  return account ? `${profileAvatar(account)}<span>Вы · ${esc(account.name)}</span>` : '';
 }
 function refreshRankIdentity(){
   const identity=document.querySelector('[data-rank-identity]');

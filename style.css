@@ -1015,7 +1015,7 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 .profile-photo-picker{min-width:0}
 .profile-photo-status{display:block;color:var(--muted);font-size:12px}
 .profile-field input[type=file]{width:100%;font:inherit}
-.profile-restore{display:flex;align-items:center;gap:8px;min-height:40px}
+.profile-photo-remove{margin:0;padding:0;text-align:left;font-size:13px}
 .profile-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
 .profile-stats div{display:flex;flex-direction:column-reverse;justify-content:flex-end;padding:12px;background:var(--inset);border-radius:10px}
 .profile-stats dd{margin:0;font:700 22px var(--display)}
@@ -1031,7 +1031,7 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 .rank-tabs button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px var(--line)}
 .rank-identity{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .rank-identity:empty{display:none}
-.rank-identity .rank-avatar{flex:none;width:28px;height:28px;margin:0;border:1px solid var(--line)}
+.rank-identity .profile-avatar{width:28px;height:28px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11px}
 .rank-refresh{display:flex;align-items:center;gap:9px;margin-bottom:16px;padding:10px 12px;border-radius:10px;background:var(--paper-2);color:var(--muted);font-size:13px}
 .rank-refresh::before{content:"";flex:none;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%}
 @media (prefers-reduced-motion:no-preference){.rank-refresh::before{animation:rank-refresh-spin .8s linear infinite}}
