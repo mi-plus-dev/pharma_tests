@@ -1498,7 +1498,7 @@ function viewFavoriteTests(){
   return `<header class="page-head"><h1>Избранные тесты</h1>${pool.length ? `<p>В избранном ${count(pool.length)}</p>` : ''}</header>
     ${pool.length ? `<div class="list">
       ${format('favQuiz', ICON.choice, 'Тест', 'Выберите дозу, путь введения и группу.')}
-      ${format('favWrite', ICON.pen, 'Впишите латинское название, концентрацию и группу.')}
+      ${format('favWrite', ICON.pen, 'Впиши сам', WRITE_MODE_DESCRIPTION)}
     </div>` : `<div class="empty"><p>Нажмите звёздочку на карточке или в тесте, чтобы добавить препарат сюда.</p></div>`}`;
 }
 
@@ -2612,8 +2612,8 @@ function viewMyGroup(){
   const g = myGrpLoad().find(x => x.id===curGrp), pool = g ? myGrpPool(g.id) : [];
   setTop({back: grpBack==='myrx' ? 'Мои рецепты' : 'Тесты', title: g ? g.name : ''});
   if(!g) return '';
-  const tl = (m, icon, title, desc) => { const p = progressOf(loadSession(m, g.id));
-    return tile({act:'myGrpTest', m, i:g.id, icon, title, desc, meta:chip(p), reset: p && 'Сбросить прогресс папки'}); };
+  const tl = (m, icon, title) => { const p = progressOf(loadSession(m, g.id));
+    return tile({act:'myGrpTest', m, i:g.id, icon, title, meta:chip(p), reset: p && 'Сбросить прогресс папки'}); };
   const inside = myrxLoad().filter(r => r.tests.includes('g_' + g.id));
   const rows = inside.map(r => { const bad = myrxProblem(r), sub = [String(r.latin).trim(), String(r.group).trim()].filter(Boolean).join(' · ');
     return `<div class="my-grp${bad ? ' is-bad' : ''}"><div class="my-grp-t"><b>${esc(r.drug || r.latin || 'Без названия')}</b><small>${esc(bad ? 'Не хватает данных: в тестах не участвует' : sub)}</small></div>
@@ -2625,7 +2625,7 @@ function viewMyGroup(){
     </div>
     ${pool.length ? `<div class="list folder-modes">${
       tl('grpQuiz', ICON.choice, 'Тест')}${
-      tl('grpWrite', ICON.pen, 'Впиши сам', WRITE_MODE_DESCRIPTION)}${
+      tl('grpWrite', ICON.pen, 'Впиши сам')}${
       tile({act:'myGrpTest', m:'groupCards', i:g.id, icon:ICON.cards, title:'Карточки'})}
     </div>` : ''}
     ${rows ? `<section class="folder-recipes"><h2 class="label my-rows-h">Рецепты в папке · ${inside.length}</h2>${rows}</section>` : ''}`;
