@@ -3024,7 +3024,9 @@ function kbItems(el){
 }
 function kbBarPlace(){
   const inp = kbEl;
-  if(!kbBar || !inp || !inp.isConnected || document.activeElement!==inp){ kbBarHide(); return; }
+  if(!kbBar || !inp || !inp.isConnected){ kbBarHide(); return; }
+  if(kbBar.contains(document.activeElement)) return;
+  if(document.activeElement!==inp){ kbBarHide(); return; }
   if(kbBar.classList.contains('is-inline')){
     kbSync();
     kbReveal();
@@ -3479,9 +3481,10 @@ const ACTIONS = {
       cur = inp.value.replace(/\s+$/, '');
       cur = cur && !/[,.;:]$/.test(cur) ? cur + (/^(внутрь|в\/в|в\/м|п\/к)$/.test(v) ? '; ' : ' ') + v : cur ? cur + ' ' + v : v;
     }
+    inp.focus({preventScroll:true});
     inp.value = cur;
     inp.dispatchEvent(new Event('input', {bubbles:true}));   // дальше всё как при ручном вводе: черновик, бланк, проверки, пересчёт панели
-    try{ inp.focus({preventScroll:true}); inp.setSelectionRange(cur.length, cur.length); }catch(_){}
+    try{ inp.setSelectionRange(cur.length, cur.length); }catch(_){}
   },
   myrxImportOpen: () => { myrxLastText = ''; openSheet(myrxImpHtml1()); },
   feedback: () => {
@@ -3771,14 +3774,15 @@ document.addEventListener('drop', e => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if(f) myrxImpFile(f);
 });
-// Подсказки закрываются при уходе из поля и по Esc; выбор пункта идёт через pointerdown, чтобы поле не теряло фокус раньше времени
-document.addEventListener('pointerdown', e => { if(e.target.closest && e.target.closest('.my-sug-i, .kb-bar')) e.preventDefault(); });
+// Сохраняем фокус в поле до click, оставляя браузеру обработку касания и прокрутки.
+document.addEventListener('mousedown', e => { if(e.target.closest('.my-sug-i, .kb-bar')) e.preventDefault(); });
 document.addEventListener('focusout', e => {
   if(e.target && e.target.id==='my-drug') setTimeout(myrxSuggestHide, 120);
-  if(e.target && e.target===kbEl) kbBarHide();
+  if(kbEl && (e.target===kbEl || kbBar.contains(e.target)) &&
+     e.relatedTarget!==kbEl && !kbBar.contains(e.relatedTarget)) kbBarHide();
 });
 document.addEventListener('focusin', e => {
-  if(!e.target) return;
+  if(!e.target || kbBar?.contains(e.target)) return;
   if(kbKind(e.target)) kbBarShow(e.target); else kbBarHide();
   if(e.target.id==='my-drug' && e.target.value) myrxSuggest(e.target.value);
 });
@@ -3788,8 +3792,30 @@ document.addEventListener('keydown', e => {
 }, true);
 // Клавиатура: Enter — «Проверить» / «Далее», стрелки — соседний вопрос или карточка, Esc — закрыть окно
 document.addEventListener('keydown', e => {
-  if(e.key==='Escape'){ closeSheet(); return; }
   if(e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+  const option = e.target.closest('[data-act="kbPick"]');
+  if(kbEl && (e.target===kbEl || option)){
+    if(e.key==='Escape'){
+      e.preventDefault();
+      kbEl.focus({preventScroll:true});
+      kbBarHide();
+      return;
+    }
+    let next;
+    if(option){
+      if(e.key==='ArrowRight' || e.key==='ArrowDown') next = option.nextElementSibling || option;
+      if(e.key==='ArrowLeft' || e.key==='ArrowUp') next = option.previousElementSibling || option;
+    }else if(kbKind(kbEl)==='group'){
+      if(e.key==='ArrowDown') next = kbBar.firstElementChild;
+      if(e.key==='ArrowUp') next = kbBar.lastElementChild;
+    }
+    if(next){
+      e.preventDefault();
+      next.focus();
+      return;
+    }
+  }
+  if(e.key==='Escape'){ closeSheet(); return; }
   const t = e.target, field = t.dataset && t.dataset.field;
   if(field){
     if(e.key!=='Enter') return;
