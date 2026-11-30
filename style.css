@@ -1023,6 +1023,14 @@ html.kb-open body .app{padding-bottom:calc(var(--vv-bottom, 0px) + 24px)}
 .rank-tabs{display:flex;gap:4px;padding:4px;margin:0 0 22px;border-radius:14px;background:var(--inset)}
 .rank-tabs button{flex:1;min-height:42px;border:0;border-radius:10px;color:var(--muted);background:transparent;font:inherit;font-weight:600}
 .rank-tabs button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px var(--line)}
+.rank-identity{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.rank-identity:empty{display:none}
+.rank-identity .rank-avatar{flex:none;width:28px;height:28px;margin:0;border:1px solid var(--line)}
+.rank-refresh{display:flex;align-items:center;gap:9px;margin-bottom:16px;padding:10px 12px;border-radius:10px;background:var(--paper-2);color:var(--muted);font-size:13px}
+.rank-refresh::before{content:"";flex:none;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%}
+@media (prefers-reduced-motion:no-preference){.rank-refresh::before{animation:rank-refresh-spin .8s linear infinite}}
+@keyframes rank-refresh-spin{to{transform:rotate(360deg)}}
+.ranking-results[data-rank-cached="true"] .rank-podium .rank-avatar{margin-bottom:12px}
 .ranking-results h2{font:700 18px var(--display);margin:0 0 7px}
 .ranking-results>p{margin:0 0 16px;font-size:14px}
 .ranking-results [role=status]:empty,.ranking-results [hidden]{display:none}

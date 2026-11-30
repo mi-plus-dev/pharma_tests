@@ -157,6 +157,48 @@ function localLeaders(metric){
     .sort((a,b)=>(metric==='mistakes'?a.score-b.score:b.score-a.score) || b.attempts-a.attempts || a.id.localeCompare(b.id));
 }
 let rankingMetric='recipes';
+const rankCacheName='pharma-ranking-v1';
+const rankCacheLimit=10;
+const rankCacheUpdates=new Map();
+function rankCacheKey(metric){
+  return new URL('./ranking-cache/'+encodeURIComponent(profileServer.url)+'/'+metric,location.href).href;
+}
+async function readRankCache(metric){
+  try{
+    const cache=await caches.open(rankCacheName);
+    const places=await (await cache.match(rankCacheKey(metric)))?.json();
+    return Array.isArray(places) ? places : [];
+  }catch{ return []; }
+}
+async function saveRankCache(metric,readers){
+  const update=Symbol();
+  rankCacheUpdates.set(metric,update);
+  try{
+    const places=[];
+    // Запрашиваем фото для сохранённой десятки, даже если до неё ещё не прокрутили.
+    for(let i=0;i<readers.length;i+=3){
+      if(rankCacheUpdates.get(metric)!==update) return;
+      const group=await Promise.all(readers.slice(i,i+3).map(read=>read()));
+      group.forEach((profile,j)=>places.push({place:i+j+1,avatar:profile?.avatar || ''}));
+    }
+    const cache=await caches.open(rankCacheName);
+    if(rankCacheUpdates.get(metric)===update) await cache.put(rankCacheKey(metric),new Response(JSON.stringify(places)));
+  }catch{ /* Последний сохранённый рейтинг доступен при сбое сети или хранилища. */ }
+}
+function rankIdentity(){
+  const account=profileAuth.rankingIdentity?.();
+  return account ? `<span class="rank-avatar">${account.avatar ? `<img src="${esc(account.avatar)}" alt="">` : ''}</span>
+    <span>Вы · ${esc(account.name)}</span>` : '';
+}
+function refreshRankIdentity(){
+  const identity=document.querySelector('[data-rank-identity]');
+  if(identity) identity.innerHTML=rankIdentity();
+}
+function rankRefresh(container,message){
+  const status=container.querySelector('[data-rank-refresh]');
+  status.hidden=!message;
+  status.querySelector('span').textContent=message;
+}
 const rankAvatarLoads=new WeakMap();
 const rankAvatarObserver=typeof IntersectionObserver==='function' ? new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries){
@@ -190,17 +232,24 @@ function bindRankMember(element,row,metric){
       rankAvatarLoads.set(avatar,()=>showRankAvatar(avatar,readProfile));
       rankAvatarObserver.observe(avatar);
     }else showRankAvatar(avatar,readProfile);
+    return readProfile;
   }
+  return ()=>null;
 }
-function rankMember(row,index,metric){
-  const placement=index+1, podium=placement<=3;
+function rankMember(row,placement,metric){
+  const podium=placement<=3;
   const className=podium?'podium-member place-'+placement:'rank-row';
-  const name=publicLabel(row.display_name) || 'Участник', initials=name.split(/\s+/u).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase();
-  const avatar=`<span class="rank-avatar" aria-hidden="true">${esc(initials)}</span>`;
-  const identity=`<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
-  const score=`<b class="rank-score">${metricNumber(metric,row.score)}</b>`;
+  const cached=row.cached;
+  const name=publicLabel(row.display_name) || 'Участник';
+  const initials=name.split(/\s+/u).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase();
+  const picture=cached
+    ? (row.avatar ? `<img src="${esc(row.avatar)}" alt="">` : '')
+    : esc(initials);
+  const avatar=`<span class="rank-avatar" aria-hidden="true">${picture}</span>`;
+  const identity=cached ? '' : `<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
+  const score=cached ? '' : `<b class="rank-score">${metricNumber(metric,row.score)}</b>`;
   const action=row.profile || row.member_id ? 'Открыть профиль' : 'Посмотреть результат';
-  const open=`<button type="button" class="rank-open" aria-haspopup="dialog" aria-label="${action}: ${esc(name)}, место ${placement}"></button>`;
+  const open=cached ? '' : `<button type="button" class="rank-open" aria-haspopup="dialog" aria-label="${action}: ${esc(name)}, место ${placement}"></button>`;
   return `<li class="${className}" value="${placement}">${open}${podium
     ? `${avatar}${identity}${score}<span class="rank-step" aria-label="Место ${placement}">${placement}</span>`
     : `<span class="rank-position">${placement}</span>${avatar}${identity}${score}`}</li>`;
@@ -223,53 +272,101 @@ async function openRankProfile(row,metric,readProfile){
       ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div>${profileBio(account.bio)}<dl class="profile-stats">${statsGrid(account)}</dl>`;
   }catch{ if(body.isConnected) body.textContent='Не удалось загрузить профиль. Откройте его ещё раз.'; }
 }
-async function loadRanking(container,metric,offset=0){
-  const status=container.querySelector('[role=status]'), more=container.querySelector('[data-rank-more]');
-  more.hidden=true; status.textContent='Загружаем результаты…';
+function insertRankMember(container,row,place,metric){
+  const target=container.querySelector(place<=3 ? '.rank-podium' : '.rank-list');
+  target.insertAdjacentHTML('beforeend',rankMember(row,place,metric));
+  if(!row.cached) return bindRankMember(target.lastElementChild,row,metric);
+}
+async function startRanking(container,metric){
+  if(profileAuth.remote){
+    const places=await readRankCache(metric);
+    if(!container.isConnected) return;
+    for(const {place,avatar} of places){
+      insertRankMember(container,{avatar,cached:true},place,metric);
+    }
+    container.dataset.rankCached=places.length ? 'true' : 'false';
+    if(studyOwner() && !profileAuth.rankingIdentity() && profileAuth.status==='idle' && navigator.onLine){
+      profileAuth.load();
+    }
+  }
+  await loadRanking(container,metric);
+}
+async function loadRanking(container,metric,offset=0,retryDelay=5000){
+  const status=container.querySelector('[data-rank-status]'), more=container.querySelector('[data-rank-more]');
+  const remote=profileAuth.remote, initial=offset===0, cached=container.dataset.rankCached==='true';
+  more.hidden=true;
+  status.textContent=initial ? '' : 'Загружаем ещё…';
+  if(initial && remote){
+    const waiting=navigator.onLine ? 'Обновляем рейтинг…' : 'Ждём подключения к интернету…';
+    rankRefresh(container,cached ? `Последние сохранённые места. ${waiting}` : waiting);
+    if(!navigator.onLine) return;
+  }
   try{
     let rows;
-    if(profileAuth.remote){
-      await syncStudy(studyOwner());
+    if(remote){
+      await syncStudy(studyOwner()).catch(()=>{});
       const args={metric,start_at:offset};
       rows=await profileAuth.studyRpc('study_leaderboard_members',args) ?? await profileAuth.studyRpc('study_leaderboard',args);
     }else rows=localLeaders(metric).slice(offset,offset+21);
     if(!container.isConnected) return;
-    const podium=container.querySelector('.rank-podium'), list=container.querySelector('.rank-list');
-    rows.slice(0,20).forEach((row,i)=>{
-      const index=offset+i;
-      const target=index<3 ? podium : list;
-      target.insertAdjacentHTML('beforeend',rankMember(row,index,metric));
-      bindRankMember(target.lastElementChild,row,metric);
-    });
+    if(initial){
+      container.querySelector('.rank-podium').replaceChildren();
+      container.querySelector('.rank-list').replaceChildren();
+      delete container.dataset.rankCached;
+      rankRefresh(container,'');
+    }
+    const readers=rows.slice(0,20).map((row,i)=>insertRankMember(container,row,offset+i+1,metric));
+    if(initial && remote) saveRankCache(metric,readers.slice(0,rankCacheLimit));
     status.textContent=rows.length || offset ? '' : 'Пока нет результатов по этому показателю.';
     more.hidden=rows.length<=20;
     more.dataset.offset=String(offset+20);
+    more.textContent='Показать ещё';
   }catch{
     if(!container.isConnected) return;
+    if(initial && remote){
+      rankRefresh(container,cached ? 'Последние сохранённые места. Ждём ответа сервера…' : 'Ждём ответа сервера…');
+      setTimeout(()=>{
+        if(container.isConnected) loadRanking(container,metric,0,Math.min(retryDelay*2,60000));
+      },retryDelay);
+      return;
+    }
     status.textContent='Не удалось загрузить рейтинг.';
     more.hidden=false; more.textContent='Повторить'; more.dataset.offset=String(offset);
-    return;
   }
-  more.textContent='Показать ещё';
 }
 function viewRanking(){
   setTop({});
   const metric=rankingMetric;
   queueMicrotask(()=>{
     const container=document.getElementById('rankingResults');
-    if(container && metric===rankingMetric) loadRanking(container,metric);
+    if(container && metric===rankingMetric) startRanking(container,metric);
   });
-  return `<header class="page-head"><h1>Рейтинг</h1><p>${profileAuth.remote?'Участники тренажёра':'Участники на этом устройстве'}</p></header>
+  return `<header class="page-head"><h1>Рейтинг</h1><p>${profileAuth.remote?'Участники тренажёра':'Участники на этом устройстве'}</p><div class="rank-identity" data-rank-identity>${rankIdentity()}</div></header>
     <div class="rank-tabs" role="group" aria-label="Показатель рейтинга">${Object.entries(STUDY_METRICS).map(([key,m])=>`<button type="button" data-rank-metric="${key}" aria-pressed="${key===metric}">${m.tab}</button>`).join('')}</div>
-    <section class="ranking-results" id="rankingResults"><h2>${STUDY_METRICS[metric].label}</h2><p>${STUDY_METRICS[metric].hint}</p>
+    <section class="ranking-results" id="rankingResults">
+    <div class="rank-refresh" role="status" data-rank-refresh${profileAuth.remote?'':' hidden'}><span>${profileAuth.remote?'Обновляем рейтинг…':''}</span></div>
+    <h2>${STUDY_METRICS[metric].label}</h2><p>${STUDY_METRICS[metric].hint}</p>
     <ol class="rank-podium" aria-label="Пьедестал"></ol><ol class="rank-list" start="4" aria-label="Остальные участники"></ol>
-    <p role="status"></p><button type="button" class="btn btn-secondary" data-rank-more hidden>Показать ещё</button></section>`;
+    <p role="status" data-rank-status></p><button type="button" class="btn btn-secondary" data-rank-more hidden>Показать ещё</button></section>`;
 }
 document.addEventListener('click',event=>{
   const metric=event.target.closest('[data-rank-metric]')?.dataset.rankMetric;
   if(metric && Object.hasOwn(STUDY_METRICS,metric) && metric!==rankingMetric){ rankingMetric=metric; render(); }
   const more=event.target.closest('[data-rank-more]');
   if(more) loadRanking(more.parentElement,rankingMetric,Number(more.dataset.offset));
+});
+window.addEventListener('profile-session-change',refreshRankIdentity);
+window.addEventListener('storage',event=>{
+  if(profileAuth.remote && (!event.key || event.key.startsWith(profileAuth.sessionKey))) refreshRankIdentity();
+});
+window.addEventListener('offline',()=>{
+  if(mode==='ranking' && profileAuth.remote){
+    const container=document.getElementById('rankingResults');
+    if(!container) return;
+    const cached=container.dataset.rankCached==='true';
+    if(!cached) render();
+    else rankRefresh(container,'Последние сохранённые места. Ждём подключения к интернету…');
+  }
 });
 window.addEventListener('online',()=>{
   if(mode==='ranking' || mode==='profile') render();

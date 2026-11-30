@@ -2,6 +2,11 @@
 function createCloudProfileAuth(config){
   const url = config.url.replace(/\/$/, '');
   const sessionKey = 'pharma_cloud_v1:' + url;
+  const identityKey = sessionKey + ':ranking-identity';
+  function cacheIdentity(profile){
+    if(profile) store.set(identityKey,{id:profile.id,name:profile.name,avatar:profile.avatar});
+    else store.del(identityKey);
+  }
   try{ sessionStorage.removeItem(sessionKey + ':challenge'); }catch{}
   let account = null, clientPromise = null, status = 'idle', loadError = '', generation = 0;
   let signingOut = false;
@@ -34,8 +39,9 @@ function createCloudProfileAuth(config){
         persistSession:true, autoRefreshToken:true, detectSessionInUrl:false, flowType:'implicit'
       });
       auth.onAuthStateChange(event=>{
-        if(event==='SIGNED_OUT' && account && !signingOut){
-          generation++; account=null;
+        if(event==='SIGNED_OUT' && !signingOut){
+          if(account){ generation++; account=null; }
+          cacheIdentity(null);
           queueMicrotask(()=>window.dispatchEvent(new Event('profile-session-change')));
         }
       });
@@ -68,7 +74,7 @@ function createCloudProfileAuth(config){
   async function setAccount(session, current=++generation){
     try{
       const next = session ? await readProfile(session) : null;
-      if(current===generation){ account=next; status='ready'; }
+      if(current===generation){ account=next; status='ready'; cacheIdentity(next); }
     }catch(error){
       if(current!==generation) return;
       account=null; status='error'; loadError=error.message;
@@ -89,6 +95,11 @@ function createCloudProfileAuth(config){
   }
   return {
     remote:true, sessionKey, load,
+    rankingIdentity(){
+      const owner=store.get(sessionKey)?.user?.id;
+      const identity=store.get(identityKey);
+      return owner && identity?.id===owner ? identity : null;
+    },
     async studyRpc(name, args, owner){
       const auth=await client();
       const session=data(await auth.getSession()).session;
@@ -113,14 +124,14 @@ function createCloudProfileAuth(config){
       if(!session || session.user.id!==owner.id) throw new Error('Войдите в профиль ещё раз.');
       const current=++generation;
       const next=await readProfile(session,values);
-      if(current===generation) account=next;
+      if(current===generation){ account=next; cacheIdentity(next); }
     },
     async logout(){
       const auth=await client();
       signingOut=true;
       try{
         data(await auth.signOut({scope:'local'}));
-        generation++; account=null;
+        generation++; account=null; cacheIdentity(null);
       }finally{ signingOut=false; }
     }
   };
