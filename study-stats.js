@@ -157,19 +157,55 @@ function localLeaders(metric){
     .sort((a,b)=>(metric==='mistakes'?a.score-b.score:b.score-a.score) || b.attempts-a.attempts || a.id.localeCompare(b.id));
 }
 let rankingMetric='recipes';
+const rankAvatarLoads=new WeakMap();
+const rankAvatarObserver=typeof IntersectionObserver==='function' ? new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+    if(!isIntersecting) continue;
+    rankAvatarObserver.unobserve(target);
+    rankAvatarLoads.get(target)?.();
+  }
+},{rootMargin:'100px'}) : null;
+async function showRankAvatar(target,readProfile){
+  try{
+    const profile=await readProfile();
+    if(!target.isConnected || !profile?.avatar) return;
+    const photo=new Image();
+    photo.alt='';
+    photo.src=profile.avatar;
+    await photo.decode();
+    if(target.isConnected) target.replaceChildren(photo);
+  }catch{ /* Инициалы остаются, если фото не загрузилось. */ }
+}
+function bindRankMember(element,row,metric){
+  let profileRequest;
+  const readProfile=()=>profileRequest ??= row.profile ? Promise.resolve(row.profile) :
+    profileAuth.studyRpc('study_member_profile',{member:row.member_id}).then(rows=>rows[0]).catch(error=>{
+      profileRequest=undefined;
+      throw error;
+    });
+  element.querySelector('.rank-open').addEventListener('click',()=>openRankProfile(row,metric,readProfile));
+  if(row.profile || row.member_id){
+    const avatar=element.querySelector('.rank-avatar');
+    if(rankAvatarObserver){
+      rankAvatarLoads.set(avatar,()=>showRankAvatar(avatar,readProfile));
+      rankAvatarObserver.observe(avatar);
+    }else showRankAvatar(avatar,readProfile);
+  }
+}
 function rankMember(row,index,metric){
   const placement=index+1, podium=placement<=3;
   const className=podium?'podium-member place-'+placement:'rank-row';
-  const name=publicLabel(row.display_name) || 'Участник', initials=name.trim().split(/\s+/u).slice(0,2).map(s=>Array.from(s)[0]).join('');
+  const name=publicLabel(row.display_name) || 'Участник', initials=name.split(/\s+/u).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase();
+  const avatar=`<span class="rank-avatar" aria-hidden="true">${esc(initials)}</span>`;
   const identity=`<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
   const score=`<b class="rank-score">${metricNumber(metric,row.score)}</b>`;
   const action=row.profile || row.member_id ? 'Открыть профиль' : 'Посмотреть результат';
   const open=`<button type="button" class="rank-open" aria-haspopup="dialog" aria-label="${action}: ${esc(name)}, место ${placement}"></button>`;
   return `<li class="${className}" value="${placement}">${open}${podium
-    ? `<span class="rank-avatar" aria-hidden="true">${esc(initials)}</span>${identity}${score}<span class="rank-step" aria-label="Место ${placement}">${placement}</span>`
-    : `<span class="rank-position">${placement}</span>${identity}${score}`}</li>`;
+    ? `${avatar}${identity}${score}<span class="rank-step" aria-label="Место ${placement}">${placement}</span>`
+    : `<span class="rank-position">${placement}</span>${avatar}${identity}${score}`}</li>`;
 }
-async function openRankProfile(row,metric){
+async function openRankProfile(row,metric,readProfile){
   if(!row.profile && !row.member_id){
     const name=publicLabel(row.display_name) || 'Участник';
     openSheet(`<h2 class="sheet-title" id="sheetTitle">${esc(name)}</h2>
@@ -180,7 +216,7 @@ async function openRankProfile(row,metric){
     <section class="rank-profile-body" aria-live="polite">Загружаем профиль…</section>${CLOSE_BTN}`);
   const body=sheetRoot.querySelector('.rank-profile-body');
   try{
-    const account=row.profile || (await profileAuth.studyRpc('study_member_profile',{member:row.member_id}))[0];
+    const account=await readProfile();
     if(!body.isConnected) return;
     if(!account){ body.textContent='Профиль больше не доступен в рейтинге.'; return; }
     body.innerHTML=`<div class="profile-identity">${profileAvatar(account)}<div><h3>${esc(account.name)}</h3>
@@ -203,7 +239,7 @@ async function loadRanking(container,metric,offset=0){
       const index=offset+i;
       const target=index<3 ? podium : list;
       target.insertAdjacentHTML('beforeend',rankMember(row,index,metric));
-      target.lastElementChild.querySelector('.rank-open').addEventListener('click',()=>openRankProfile(row,metric));
+      bindRankMember(target.lastElementChild,row,metric);
     });
     status.textContent=rows.length || offset ? '' : 'Пока нет результатов по этому показателю.';
     more.hidden=rows.length<=20;

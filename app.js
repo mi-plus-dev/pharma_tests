@@ -3231,6 +3231,7 @@ function draw(){
   const keepY = scrollY;                 // положение прокрутки до перерисовки
   const focusSig = focusSignature();
   const firstDraw = lastScreenId === '';
+  if(view.querySelector('#rankingResults')) rankAvatarObserver?.disconnect();
   view.innerHTML = (VIEWS[mode] || (LISTS[mode] ? viewList : viewSession))();
   const hasTabs = mode==='menu' || mode==='profile' || mode==='ranking';
   document.body.classList.toggle('has-main-tabs', hasTabs);

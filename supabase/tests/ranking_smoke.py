@@ -45,6 +45,8 @@ def main():
         public = browser.new_page()
         public.goto(app)
         public.get_by_role("button", name="Рейтинг", exact=True).click()
+        entry = public.locator(".podium-member").filter(has_text=nick)
+        expect(entry.locator(".rank-avatar img")).to_have_attribute("src", avatar)
         public.get_by_role("button", name="Открыть профиль: " + nick, exact=False).click()
         dialog = public.get_by_role("dialog")
         expect(dialog).to_contain_text("Участник")
