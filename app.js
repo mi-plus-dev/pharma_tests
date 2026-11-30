@@ -3001,7 +3001,7 @@ function myrxSuggest(q){
   box.hidden = !hits.length;
   if(inp) inp.setAttribute('aria-expanded', String(!!hits.length));
 }
-// Панель подсказок над клавиатурой вместо подсказок Chrome (<datalist>): работает и в <textarea>, и в окнах.
+// Подсказки для ввода. В «Впиши сам» список находится над полем группы в самой карточке.
 // Поля: Signa (кнопки дописывают текст), «Путь введения» (варианты под форму выпуска) и «Фармакологическая группа» (поиск по списку групп)
 let kbBar = null, kbEl = null;
 const kbKind = el => !el ? '' : el.id==='my-signa' ? 'signa' : (el.id==='my-route' || el.id==='myrxF_route') ? 'route' : (el.id==='my-group' || el.id==='myrxF_group' || el.id==='f-group') ? 'group' : '';
@@ -3025,6 +3025,11 @@ function kbItems(el){
 function kbBarPlace(){
   const inp = kbEl;
   if(!kbBar || !inp || !inp.isConnected || document.activeElement!==inp){ kbBarHide(); return; }
+  if(kbBar.classList.contains('is-inline')){
+    kbSync();
+    kbReveal();
+    return;
+  }
   const vv = window.visualViewport, top = vv ? vv.offsetTop : 0, h = vv ? vv.height : innerHeight;
   const gap = Math.max(0, innerHeight - top - h);
   kbBar.style.bottom = gap + 'px';      // нижний край видимой области = верх клавиатуры
@@ -3038,11 +3043,14 @@ function kbBarShow(el){
   if(!it || !it.list.length){ kbBarHide(); return; }
   if(!kbBar){
     kbBar = document.createElement('div');
-    kbBar.id = 'kbBar'; kbBar.className = 'kb-bar'; kbBar.setAttribute('role', 'group'); kbBar.setAttribute('aria-label', 'Подсказки');
-    document.body.appendChild(kbBar);
+    kbBar.id = 'kbBar'; kbBar.className = 'kb-bar'; kbBar.setAttribute('role', 'group');
   }
-  const same = kbEl===el;
+  const same = kbEl===el, inline = el.id==='f-group';
   kbEl = el;
+  if(inline && kbBar.nextElementSibling!==el) el.before(kbBar);
+  else if(!inline && kbBar.parentElement!==document.body) document.body.appendChild(kbBar);
+  kbBar.classList.toggle('is-inline', inline);
+  kbBar.setAttribute('aria-label', inline ? 'Подсказки по фармакологической группе' : 'Подсказки');
   kbBar.innerHTML = kbButtons(it.list, it.mode);
   if(!same) kbBar.scrollLeft = 0;
   kbBar.hidden = false;
@@ -3057,23 +3065,29 @@ const kbVV = window.visualViewport;
 function kbSync(){
   if(!kbVV) return;
   const st = document.documentElement.style, top = Math.max(0, Math.round(kbVV.offsetTop)), h = Math.round(kbVV.height);
-  const gap = Math.max(0, Math.round(innerHeight - top - h));
-  const open = gap > 80 && kbVV.scale < 1.05;   // при щипке-масштабе область тоже уменьшается — это не клавиатура
+  const layoutHeight = Math.max(innerHeight, document.documentElement.clientHeight);
+  const covered = Math.max(0, layoutHeight - h);
+  const gap = Math.max(0, covered - top);
+  const open = covered > 80 && kbVV.scale < 1.05;   // при щипке-масштабе область тоже уменьшается — это не клавиатура
   document.documentElement.classList.toggle('kb-open', open);
-  if(open){ st.setProperty('--vv-top', top + 'px'); st.setProperty('--vv-bottom', gap + 'px'); st.setProperty('--vv-h', h + 'px'); }
-  else { st.removeProperty('--vv-top'); st.removeProperty('--vv-bottom'); st.removeProperty('--vv-h'); }
+  if(open){ st.setProperty('--vv-top', top + 'px'); st.setProperty('--vv-bottom', gap + 'px'); st.setProperty('--vv-h', h + 'px'); st.setProperty('--vv-covered', covered + 'px'); }
+  else { st.removeProperty('--vv-top'); st.removeProperty('--vv-bottom'); st.removeProperty('--vv-h'); st.removeProperty('--vv-covered'); }
 }
 const kbIsText = el => !!el && (el.tagName==='TEXTAREA' || (el.tagName==='INPUT' && !/^(checkbox|radio|range|file|button|submit|reset|image|color)$/i.test(el.type)));
 function kbReveal(){
   const el = document.activeElement;
   if(!kbVV || !kbIsText(el) || !el.isConnected) return;
-  const bar = kbBar && !kbBar.hidden ? kbBar.offsetHeight : 0;
-  const bottom = kbVV.offsetTop + kbVV.height - bar - 14, top = kbVV.offsetTop + 8;
+  const bar = kbEl===el && kbBar && !kbBar.hidden ? kbBar : null;
+  const inline = bar?.classList.contains('is-inline');
+  const bottom = kbVV.offsetTop + kbVV.height - (bar && !inline ? bar.offsetHeight : 0) - 14;
+  const top = kbVV.offsetTop + 8;
   const r = el.getBoundingClientRect();
-  const d = r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0;
+  const first = inline ? bar.getBoundingClientRect().top : r.top;
+  const d = r.bottom > bottom ? r.bottom - bottom : first < top ? Math.max(first - top,r.bottom - bottom) : 0;
   if(Math.abs(d) < 2) return;
   const sc = el.closest('.sheet');
-  if(sc) sc.scrollTop += d; else scrollBy(0, d);
+  if(sc) sc.scrollTop += d;
+  else scrollBy({top:d,behavior:'instant'});
 }
 if(kbVV){
   let kbRaf = 0;
@@ -3818,7 +3832,7 @@ function swipeConfig(){
     if(e.pointerType==='mouse' && e.button!==0) return;
     const card = e.target.closest('.card[data-swipe]');
     // мышью по полю ввода — выделение текста; пальцем по полю — свайп работает как на остальной карточке
-    if(!card || (e.pointerType==='mouse' && e.target.closest('input,textarea,select'))) return;
+    if(!card || e.target.closest('.kb-bar') || (e.pointerType==='mouse' && e.target.closest('input,textarea,select'))) return;
     cfg = swipeConfig();
     if(!cfg) return;
     el = card; sx = e.clientX; sy = e.clientY; dx = 0; active = true; locked = false; pid = e.pointerId;
