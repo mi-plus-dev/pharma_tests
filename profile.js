@@ -58,7 +58,10 @@ function viewProfile(){
       (remote?'':' Профиль хранится в этом браузере.'),name()+nick()+email+password(true),'Зарегистрироваться',
       welcome ? profileLink('profileWelcomeLogin','Войти') + guest : '');
     case 'profileEdit': return form('Редактировать профиль','В рейтинге видны имя, ник и аватар. Почта видна только вам.',
-      `<div class="profile-photo">${profileAvatar(account)}<label class="profile-field">Фото профиля<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label></div>
+      `<div class="profile-photo">${profileAvatar(account)}<div class="profile-photo-picker">
+        <label class="profile-field">Фото профиля<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+        <small class="profile-photo-status" role="status"></small>
+      </div></div>
       <label class="profile-restore"><input type="checkbox" name="initials"> Использовать инициалы</label>`+
       name(account.name)+nick(account.nick)+bioField(),'Сохранить');
   }
@@ -88,6 +91,36 @@ async function profilePhoto(file){
     return canvas.toDataURL('image/jpeg',0.85);
   }finally{ URL.revokeObjectURL(url); }
 }
+const profilePhotoRequests = new WeakMap();
+function prepareProfilePhoto(file){
+  if(!profilePhotoRequests.has(file)) profilePhotoRequests.set(file,profilePhoto(file));
+  return profilePhotoRequests.get(file);
+}
+document.addEventListener('change', async event=>{
+  const field=event.target;
+  const form=field.closest('[data-profile-form="profileEdit"]');
+  if(!form || !['photo','initials'].includes(field.name)) return;
+  const account=profileAuth.current();
+  if(!account) return;
+  const input=form.elements.photo, initials=form.elements.initials;
+  const file=input.files[0], status=form.querySelector('.profile-photo-status');
+  if(field===input && file) initials.checked=false;
+  const show=avatar=>{ form.querySelector('.profile-photo .profile-avatar').outerHTML=profileAvatar({...account,avatar}); };
+  show(initials.checked ? '' : account.avatar);
+  status.textContent='';
+  if(initials.checked || !file) return;
+
+  status.textContent='Подготавливаем фото…';
+  const current=()=>form.isConnected && input.files[0]===file && !initials.checked;
+  try{
+    const avatar=await prepareProfilePhoto(file);
+    if(!current()) return;
+    show(avatar);
+    status.textContent='Фото готово к сохранению.';
+  }catch(error){
+    if(current()) status.textContent=error.message;
+  }
+});
 document.addEventListener('submit', async event => {
   const form = event.target;
   if(!form.matches('[data-profile-form]')) return;
@@ -110,9 +143,9 @@ document.addEventListener('submit', async event => {
         if(!value('name')) throw new Error('Введите имя.');
         const values = {name:value('name'),nick:value('nick').replace(/^@+/,'')};
         if(data.has('bio')) values.bio=value('bio');
-        const file = data.get('photo');
+        const file = form.elements.photo.files[0];
         if(data.has('initials')) values.avatar='';
-        else if(file?.size) values.avatar=await profilePhoto(file);
+        else if(file) values.avatar=await prepareProfilePhoto(file);
         await profileAuth.update(account,values); break;
       }
     }
