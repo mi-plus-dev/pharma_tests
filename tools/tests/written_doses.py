@@ -1,0 +1,77 @@
+"""Run against a local Pharma server with Playwright, e.g. python tools/tests/written_doses.py http://localhost:8000."""
+import argparse
+from playwright.sync_api import sync_playwright, expect
+
+
+def verify(page, url):
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.add_init_script("localStorage.setItem('pharma_tour_session_v1','1')")
+    page.goto(url)
+    page.get_by_role("button", name="Продолжить без профиля").click()
+
+    cases = [
+        ("1 мг", "1 г", False), ("1%", "1 г", False), ("1 мл", "1 г", False),
+        (" −1", "1 г", False), ("  - 1 г", "1 г", False), ("+1 г", "1 г", False),
+        ("2 мл 5%", "2% 5 мл", False), ("2% -5 мл", "2% 5 мл", False),
+        ("2%", "2% 5 мл", False), ("2 ЕД 5 мл", "2 ЕД/мл 5 мл", False),
+        ("аэрозоль", "2 г/доза, аэрозоль 5 мл", False),
+        ("2 мг", "2 таб.", False), ("2 мл", "2 мг/мл", False),
+        ("5 10", "5% 10 мл", True), ("2, 5% — 5 ml", "2.5% 5 мл", True),
+        ("1 гр.", "1,0 г (пор. д/р-ра)", True), ("0.5 г", "0,5; 0,25 таб.", True),
+        ("1.500 IU", "1 500 МЕ", True), ("1.500 g", "1500 г", False),
+        ("1 ED/ml 5 ml", "1 МЕ/мл 5 мл", True),
+    ]
+    for answer, key, expected in cases:
+        assert page.evaluate("([u,k]) => isCloseMatch(u,k,true)", [answer, key]) == expected, (answer, key)
+    failures = page.evaluate("""() => DB.slice(0, BASE_LEN).filter(d => {
+      const shown = RX_DATA[d[0]]?.[0][0].match(/\\d.*$/)?.[0];
+      return !shown || ![d[1], shown, ...rxSegments(d[1])].every(v => isCloseMatch(v, d[1], true));
+    }).map(d => d[0])""")
+    assert not failures, failures
+
+    page.get_by_role("button", name="Тесты", exact=True).click()
+    page.get_by_role("button", name="I семестр", exact=True).click()
+    page.locator("[data-mode=semWrite]").click()
+    for valid in (False, True):
+        name, dose, _, group, latin, *_ = page.evaluate("cur().order[cur().pos]")
+        page.locator("#f-latin").fill(latin)
+        page.locator("#f-dose").fill(dose if valid else "−" + dose)
+        page.locator("#f-group").fill(group)
+        page.locator("#primary").click()
+        expect(page.locator(".wr-back")).to_be_visible()
+        assert page.evaluate("cur().state[cur().pos].doseOk") == valid, name
+        page.reload()
+        expect(page.locator(".wr-back")).to_be_visible()
+        assert page.evaluate("cur().state[cur().pos].correct") == valid, name
+        if not valid:
+            # Previously graded responses keep their original result after the app updates.
+            page.evaluate("""() => {
+              const s = cur(); Object.assign(s.state[s.pos], {v:3, doseOk:true, correct:true}); saveSession(s);
+            }""")
+            page.reload()
+            expect(page.locator(".wr-back")).to_be_visible()
+            assert page.evaluate("cur().state[cur().pos].correct")
+            page.locator("#primary").click()
+
+    for name in ("Баралгин", "Диазепам"):
+        draft = page.evaluate("""name => {
+          const r = myrxBlankDraft(); myrxFill(r, DB_BY_NAME.get(name)); return r;
+        }""", name)
+        assert draft["form"] == "amp" and draft["vol"] and draft["dose"].endswith("%"), name
+        assert draft["signa"] and "внутрь" not in draft["route"], name
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("url")
+    parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
+    parser.add_argument("--executable")
+    args = parser.parse_args()
+    with sync_playwright() as pw:
+        browser = getattr(pw, args.browser).launch(executable_path=args.executable)
+        page = browser.new_page(reduced_motion="reduce", **pw.devices["iPhone 13" if args.browser == "webkit" else "Pixel 7"])
+        verify(page, args.url)
+        print(f"PASS {args.browser}: grading, catalogue, saved results, recipe forms")
+        browser.close()
