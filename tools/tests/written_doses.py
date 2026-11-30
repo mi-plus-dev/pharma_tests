@@ -11,6 +11,10 @@ def verify(page, url):
     page.get_by_role("button", name="Продолжить без профиля").click()
 
     cases = [
+        ("0,001", "0,001 таб.", True), ("0.001", "0,001 г", True),
+        ("1", "1 мл", False), ("1", "1 г", True), ("1", "1 мг", False),
+        ("1 мл", "1 мл", True), ("1 мг", "1 мг", True),
+        ("5 10 мл", "5% 10 мл", False), ("5 10 мл", "5 г 10 мл", True),
         ("1 мг", "1 г", False), ("1%", "1 г", False), ("1 мл", "1 г", False),
         (" −1", "1 г", False), ("  - 1 г", "1 г", False), ("+1 г", "1 г", False),
         ("2 мл 5%", "2% 5 мл", False), ("2% -5 мл", "2% 5 мл", False),
@@ -33,6 +37,8 @@ def verify(page, url):
     page.get_by_role("button", name="Тесты", exact=True).click()
     page.get_by_role("button", name="I семестр", exact=True).click()
     page.locator("[data-mode=semWrite]").click()
+    expect(page.get_by_text("Масса в граммах, без «г»", exact=True)).to_be_visible()
+    expect(page.locator(".wr-chip")).to_have_text(["%", "мл", "МЕ"])
     for valid in (False, True):
         name, dose, _, group, latin, *_ = page.evaluate("cur().order[cur().pos]")
         page.locator("#f-latin").fill(latin)
@@ -47,7 +53,7 @@ def verify(page, url):
         if not valid:
             # Previously graded responses keep their original result after the app updates.
             page.evaluate("""() => {
-              const s = cur(); Object.assign(s.state[s.pos], {v:3, doseOk:true, correct:true}); saveSession(s);
+              const s = cur(); Object.assign(s.state[s.pos], {v:4, doseOk:true, correct:true}); saveSession(s);
             }""")
             page.reload()
             expect(page.locator(".wr-back")).to_be_visible()

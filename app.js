@@ -304,7 +304,7 @@ function doseCanon(s){
     .replace(/(^|\s)ме(?=[\s/]|$)/g,'$1ед')
     .replace(/\s+/g,' ').trim();
 }
-// Проверяем каждую величину вместе с её единицей. Голые числа остаются допустимой краткой записью.
+// В рецептурной записи масса без обозначения единицы указана в граммах.
 const DOSE_WORDS = new Map([
   ['g','г'], ['гр','г'], ['mg','мг'], ['mcg','мкг'], ['µg','мкг'], ['μg','мкг'],
   ['ml','мл'], ['ме','ед'], ['ed','ед'], ['me','ед'], ['iu','ед'], ['ue','уе'],
@@ -348,10 +348,12 @@ function doseMatchOne(input, key, requireForm = false){
     const got = doseAmounts(reading);
     if(!got || got.amounts.length!==want.amounts.length || !got.forms.every(f => want.forms.includes(f))) continue;
     if(requireForm && !want.forms.every(f => got.forms.includes(f))) continue;
+    // Сохраняем краткую запись составного ответа, например «1 5» для «1% 5 мл».
+    const shorthand = got.amounts.length>1 && got.amounts.every(a => !a.unit);
     if(got.amounts.every(({value, thousands, unit}, i) => {
       const expected = want.amounts[i];
       const sameValue = value===expected.value || (expected.unit.startsWith('ед') && thousands===expected.value);
-      return sameValue && (!unit || unit===(expected.unit || 'г'));
+      return sameValue && (shorthand || (unit || 'г')===(expected.unit || 'г'));
     })) return true;
   }
   return false;
@@ -400,9 +402,10 @@ function groupHits(q){
 }
 // Сохранённые вердикты пересчитываются по ТЕКУЩИМ правилам проверки
 // (иначе ответ, проверенный в старой версии, навсегда остаётся с прежним «неверно»).
+const WRITE_VERSION = 5;
 function reevalWrite(st, entry){
   // Для уже оценённых ответов из предыдущих версий сохраняем выставленные баллы.
-  if(st.checked && entry && st.v===4 && (st.typed.latin.trim() || st.typed.dose.trim() || st.typed.group.trim())){
+  if(st.checked && entry && st.v===WRITE_VERSION && (st.typed.latin.trim() || st.typed.dose.trim() || st.typed.group.trim())){
     const lm = latinMatch(st.typed.latin, entry[4], entry[0]);
     st.latinOk = lm > 0; st.latinTypo = lm === 2;
     st.doseOk = isCloseMatch(st.typed.dose, entry[1], true);
@@ -731,9 +734,9 @@ const KIND = {
     ready: st => st.sel.dose!==null && st.sel.route!==null && st.sel.group!==null
   },
   write: {
-    blank: () => ({v:4, typed:{latin:'', dose:'', group:''}, checked:false, correct:false, latinOk:false, latinTypo:false, doseOk:false, groupOk:false}),
+    blank: () => ({v:WRITE_VERSION, typed:{latin:'', dose:'', group:''}, checked:false, correct:false, latinOk:false, latinTypo:false, doseOk:false, groupOk:false}),
     restore: (st, d) => reevalWrite({
-      v: [3,4].includes(st?.v) ? st.v : 1,
+      v: [3,4,WRITE_VERSION].includes(st?.v) ? st.v : 1,
       typed: {latin: String(st?.typed?.latin ?? ''), dose: String(st?.typed?.dose ?? ''), group: String(st?.typed?.group ?? '')},
       checked: !!st?.checked,
       correct: !!st?.correct,
@@ -1140,7 +1143,7 @@ function check(){
   if(!isWrite){
     st.correct = st.sel.dose===dose && st.sel.route===route && st.sel.group===group;
   } else {
-    st.v = 4;
+    st.v = WRITE_VERSION;
     const lm = latinMatch(st.typed.latin, dd[4], dd[0]);
     st.latinOk = lm > 0; st.latinTypo = lm === 2;
     st.doseOk = isCloseMatch(st.typed.dose, dose, true);
@@ -1717,7 +1720,7 @@ function choiceFields(st, right){
     </div>`).join('');
 }
 // Быстрые вставки для поля дозировки: не нужно переключать клавиатуру на телефоне
-const DOSE_CHIPS = ['%', 'мл', 'МЕ', 'гр'];
+const DOSE_CHIPS = ['%', 'мл', 'МЕ'];
 function wrFillText(st){
   const n = ['latin', 'dose', 'group'].filter(k => String(st.typed[k] || '').trim()).length;
   return n === 3 ? 'Всё заполнено — можно проверять' : `Заполнено ${n} из 3 — кнопка «Проверить» включится, когда будут все три`;
@@ -1732,7 +1735,7 @@ function writeFields(st){
     </div>`;
   const chips = `<div class="wr-chips" role="group" aria-label="Быстрая вставка">${DOSE_CHIPS.map(c => `<button class="wr-chip" type="button" data-act="ins" data-ins="${c}" aria-label="Вставить ${c}">${c}</button>`).join('')}</div>`;
   return field('latin', 'Латинское название', 'род. падеж', 'Например: Labetaloli', 'next', 'wr-lat')
-       + field('dose', 'Концентрация / дозировка', '', 'Напр.: 1% 5 мл', 'next', '', chips)
+       + field('dose', 'Концентрация / дозировка', 'Масса в граммах, без «г»', '0,025 или 1% 5 мл', 'next', '', chips)
        + field('group', 'Фармакологическая группа', '', 'Начните печатать…', 'done')
        + `<p class="wr-fill" id="wrFill" aria-live="polite">${wrFillText(st)}</p>`;
 }

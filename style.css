@@ -524,7 +524,7 @@ body{overscroll-behavior-y:none;-webkit-touch-callout:none}
 .wr-field{margin-bottom:18px}
 @media (max-height:720px){.wr-field{margin-bottom:12px}}
 .wr-inwrap{position:relative}
-.wr-inwrap .input{padding-right:158px}
+.wr-inwrap .input{padding-right:124px}
 .wr-chips{position:absolute;right:7px;top:50%;transform:translateY(-50%);display:flex;gap:4px;margin:0}
 .wr-chip{min-width:32px;min-height:44px;padding:0 7px;border:2px solid var(--edge);border-radius:999px;background:var(--card);color:var(--ink);font-size:14px;font-weight:700;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .wr-chip:active{transform:translate(2px,2px)}
