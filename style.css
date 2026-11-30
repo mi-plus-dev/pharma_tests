@@ -772,7 +772,7 @@ textarea.my-area{font-family:inherit;resize:none;overflow:hidden;line-height:1.3
 .kb-bar{position:fixed;left:0;right:0;bottom:0;z-index:110;display:flex;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));overflow-x:auto;overscroll-behavior-x:contain;background:var(--paper);border-top:2px solid var(--edge);scrollbar-width:none}
 .kb-bar::-webkit-scrollbar{display:none}
 .kb-bar.is-kb{padding-bottom:8px}
-.kb-bar.is-inline{position:static;max-width:100%;margin:0 0 6px;padding:4px 2px;border:0;background:transparent;touch-action:pan-x}
+.kb-bar.is-inline{position:static;max-width:100%;margin:6px 0 0;padding:4px 2px;border:0;background:transparent;touch-action:pan-x}
 .kb-bar.is-inline .my-q{max-width:100%;white-space:normal;text-align:left}
 .kb-bar[hidden]{display:none}
 .my-q{flex:none;white-space:nowrap;padding:8px 14px;border:2px solid var(--edge);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
@@ -973,6 +973,8 @@ textarea.my-area{font-family:inherit;resize:none;overflow:hidden;line-height:1.3
 .overlay{top:var(--vv-top,0px);bottom:var(--vv-bottom,0px)}
 html.kb-open .sheet{max-height:calc(var(--vv-h) - 12px);padding-bottom:18px;scroll-padding-bottom:24px}
 html.kb-open body .app{padding-bottom:calc(var(--vv-covered, 0px) + 24px)}
+.card:has(.wr-field input:focus) .actions{position:static;box-shadow:none}
+html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 
 /* ============ Избранное: звёздочка на карточке ============ */
 .fav-btn{position:absolute;top:6px;right:6px;z-index:2;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);-webkit-tap-highlight-color:transparent;cursor:pointer;transition:transform .15s,color .15s}

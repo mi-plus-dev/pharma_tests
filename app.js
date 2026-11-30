@@ -3001,7 +3001,7 @@ function myrxSuggest(q){
   box.hidden = !hits.length;
   if(inp) inp.setAttribute('aria-expanded', String(!!hits.length));
 }
-// Подсказки для ввода. В «Впиши сам» список находится над полем группы в самой карточке.
+// Подсказки для ввода. В «Впиши сам» список идёт после поля, чтобы его появление не сдвигало ввод.
 // Поля: Signa (кнопки дописывают текст), «Путь введения» (варианты под форму выпуска) и «Фармакологическая группа» (поиск по списку групп)
 let kbBar = null, kbEl = null;
 const kbKind = el => !el ? '' : el.id==='my-signa' ? 'signa' : (el.id==='my-route' || el.id==='myrxF_route') ? 'route' : (el.id==='my-group' || el.id==='myrxF_group' || el.id==='f-group') ? 'group' : '';
@@ -3047,7 +3047,7 @@ function kbBarShow(el){
   }
   const same = kbEl===el, inline = el.id==='f-group';
   kbEl = el;
-  if(inline && kbBar.nextElementSibling!==el) el.before(kbBar);
+  if(inline && kbBar.previousElementSibling!==el) el.after(kbBar);
   else if(!inline && kbBar.parentElement!==document.body) document.body.appendChild(kbBar);
   kbBar.classList.toggle('is-inline', inline);
   kbBar.setAttribute('aria-label', inline ? 'Подсказки по фармакологической группе' : 'Подсказки');
@@ -3082,8 +3082,10 @@ function kbReveal(){
   const bottom = kbVV.offsetTop + kbVV.height - (bar && !inline ? bar.offsetHeight : 0) - 14;
   const top = kbVV.offsetTop + 8;
   const r = el.getBoundingClientRect();
-  const first = inline ? bar.getBoundingClientRect().top : r.top;
-  const d = r.bottom > bottom ? r.bottom - bottom : first < top ? Math.max(first - top,r.bottom - bottom) : 0;
+  const last = inline ? bar.getBoundingClientRect().bottom : r.bottom;
+  const maxScroll = r.top - top;
+  // Если места мало, оставляем видимым поле, а список можно прокрутить следом.
+  const d = maxScroll < 0 ? maxScroll : Math.max(0,r.bottom-bottom,Math.min(maxScroll,last-bottom));
   if(Math.abs(d) < 2) return;
   const sc = el.closest('.sheet');
   if(sc) sc.scrollTop += d;
@@ -3099,6 +3101,9 @@ if(kbVV){
     if(!kbIsText(e.target)) return;
     // клавиатура выезжает ~0,3 с: проверяем несколько раз, пока область не устоялась
     [0, 120, 350, 700].forEach(t => setTimeout(() => { kbSync(); kbReveal(); }, t));
+  });
+  document.addEventListener('input', e => {
+    if(e.target.matches('.wr-field input')) requestAnimationFrame(kbReveal);
   });
   document.addEventListener('focusout', () => setTimeout(() => { if(!kbIsText(document.activeElement)) kbSync(); }, 150));
 }
