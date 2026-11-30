@@ -4200,7 +4200,9 @@ document.addEventListener('keydown', e => {
 
 
 edgeFallback();
-restoreView();
+const savedView = store.get(KEYS.view);
+if(!savedView && !studyOwner()) mode = 'profileWelcome';
+else restoreView(objOf(savedView));
 render();
 tourAutostart();
 

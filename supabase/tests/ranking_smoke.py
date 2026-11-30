@@ -44,6 +44,7 @@ def main():
         assert summary == {"first": 6, "repeat": 0, "totals": {"recipes": 1, "streak": 2, "mistakes": 1}}
         public = browser.new_page()
         public.goto(app)
+        click(public, "Продолжить без профиля")
         public.get_by_role("button", name="Рейтинг", exact=True).click()
         entry = public.locator(".podium-member").filter(has_text=nick)
         expect(entry.locator(".rank-avatar img")).to_have_attribute("src", avatar)

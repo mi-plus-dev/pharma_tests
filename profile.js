@@ -1,4 +1,7 @@
-const PROFILE_PARENT = {profile:'menu', profileRegister:'profile', profileEdit:'profile'};
+const PROFILE_PARENT = {
+  profile:'menu', profileRegister:'profile', profileEdit:'profile',
+  profileWelcome:'menu', profileWelcomeLogin:'profileWelcome'
+};
 const LEGACY_PROFILE_ROUTES = new Set(['profileConfirm','profileForgot','profileCode','profilePassword']);
 
 function resolveProfileRoute(route){
@@ -25,7 +28,9 @@ function profileField(label, name, props, value=''){
 }
 function viewProfile(){
   const remote=profileAuth.remote;
-  if(remote && profileAuth.status!=='ready'){
+  const welcome=mode==='profileWelcome' || mode==='profileWelcomeLogin';
+  const route=mode==='profileWelcome' ? 'profileRegister' : mode==='profileWelcomeLogin' ? 'profile' : mode;
+  if(remote && profileAuth.status!=='ready' && (!welcome || studyOwner())){
     setTop({back:'Главная'});
     if(profileAuth.status==='idle') profileAuth.load();
     return `<header class="page-head"><h1>Профиль</h1></header><section class="profile-panel">${profileAuth.status==='error'
@@ -34,7 +39,7 @@ function viewProfile(){
   }
   const account = profileAuth.current();
   const form = (title, intro, fields, submit, extra='') => `<header class="page-head"><h1>${title}</h1>${intro ? `<p>${intro}</p>` : ''}</header>
-    <form class="profile-form" data-profile-form="${mode}" method="post">
+    <form class="profile-form" data-profile-form="${route}" method="post">
       ${fields}<p role="alert" class="profile-error" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">${submit}</button>${extra}</form>`;
   const email = profileField('Почта для входа','email','type="email" autocomplete="username" autocapitalize="none" maxlength="254" required');
@@ -45,16 +50,20 @@ function viewProfile(){
   const bioField = () => remote && !Object.hasOwn(account,'bio') ? '' :
     `<label class="profile-field">Обо мне <small>Текст виден в рейтинге · до 500 символов</small>
        <textarea class="input" name="bio" rows="4" maxlength="500">${esc(account.bio || '')}</textarea></label>`;
-  setTop(mode==='profile' ? {} : {back:'Назад'});
-  switch(mode){
+  const guest = '<button type="button" class="profile-link" data-act="go" data-mode="menu">Продолжить без профиля</button>';
+  setTop(mode==='profile' || mode==='profileWelcome' ? {} : {back:'Назад'});
+  switch(route){
     case 'profileRegister': return form('Создать профиль',
       'Почта видна только вам и служит логином. Имя, ник и аватар видны участникам и гостям в рейтинге. Сохраните пароль. Восстановление через почту недоступно.'+
-      (remote?'':' Профиль хранится в этом браузере.'),name()+nick()+email+password(true),'Зарегистрироваться');
+      (remote?'':' Профиль хранится в этом браузере.'),name()+nick()+email+password(true),'Зарегистрироваться',
+      welcome ? profileLink('profileWelcomeLogin','Войти') + guest : '');
     case 'profileEdit': return form('Редактировать профиль','В рейтинге видны имя, ник и аватар. Почта видна только вам.',
       `<div class="profile-photo">${profileAvatar(account)}<label class="profile-field">Фото профиля<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label></div>
       <label class="profile-restore"><input type="checkbox" name="initials"> Использовать инициалы</label>`+
       name(account.name)+nick(account.nick)+bioField(),'Сохранить');
   }
+  if(welcome) return form('Вход в профиль','Войдите с почтой и паролем.',
+    email+password(false),'Войти',profileLink('profileWelcome','Создать профиль') + guest);
   if(!account) return form('Профиль',remote?'Войдите с почтой и паролем. Учиться можно и без профиля.':'Вход по почте в этом браузере. Учиться можно и без профиля.',
     email+password(false),'Войти',profileLink('profileRegister','Создать профиль')) + studyPanel();
   return `<header class="page-head"><h1>Профиль</h1></header>

@@ -34,8 +34,8 @@ def register(page, email, password):
     page.goto(app)
     assert page.evaluate("profileAuth.remote === true")
     assert urlsplit(page.evaluate("profileServer.url")).hostname in {"127.0.0.1", "localhost", "::1"}
-    click(page, "Профиль")
-    click(page, "Создать профиль")
+    expect(page.get_by_role("heading", name="Создать профиль")).to_be_visible()
+    expect(page.get_by_role("button", name="Продолжить без профиля")).to_be_visible()
     fill(page, name="Участник", email=email, password=password)
     submit(page)
     expect(page.locator(".profile-identity")).to_contain_text(email)
