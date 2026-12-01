@@ -1,0 +1,142 @@
+"""Run with Playwright, passing the previous and current static release directories."""
+import argparse
+import time
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+
+class ReleaseServer(SimpleHTTPRequestHandler):
+    def __init__(self, *args, root, **kwargs):
+        super().__init__(*args, directory=root[0], **kwargs)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def ranking(browser, url, legacy):
+    page = browser.new_page(service_workers="block", viewport={"width": 320, "height": 640}, has_touch=True)
+    page.add_init_script("localStorage.setItem('pharma_tour_session_v1','1')")
+    page.route("**/profile-config.js", lambda route: route.fulfill(content_type="text/javascript",
+               body="const profileServer={url:location.origin,publishableKey:'sb_publishable_test'};"))
+    calls = []
+    size = 10
+    unavailable = False
+    photo = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='red'/%3E%3C/svg%3E"
+
+    def rpc(route):
+        name = route.request.url.rsplit("/", 1)[1]
+        args = route.request.post_data_json
+        calls.append(name)
+        if name == "study_leaderboard_members":
+            if unavailable:
+                return route.fulfill(status=503, json={})
+            rows = [{"member_id": str(i), "display_name": f"Участник {i}", "score": 10-i} for i in range(size)]
+        elif name == "study_member_avatars":
+            if legacy:
+                return route.fulfill(status=404, json={"code": "PGRST202"})
+            rows = [{"member_id": i, "avatar": photo if i == "0" else ""} for i in args["members"]]
+        elif name == "study_member_profile":
+            rows = [{"name": "Участник", "avatar": photo if args["member"] == "0" else "", "bio": "Обо мне в тесте"}]
+        else:
+            raise AssertionError(name)
+        route.fulfill(json=rows)
+
+    page.route("**/rest/v1/rpc/*", rpc)
+    page.goto(url)
+    page.get_by_role("button", name="Продолжить без профиля").click()
+    page.get_by_role("button", name="Рейтинг", exact=True).click()
+    deadline = time.monotonic() + 8
+    while len(page.evaluate("readRankCache('recipes')")) != size:
+        assert time.monotonic() < deadline, calls
+        page.wait_for_timeout(50)
+    expect(page.locator(".place-1 img")).to_have_count(1)
+    assert calls.count("study_member_avatars") == 1
+    assert calls.count("study_member_profile") == (10 if legacy else 0), (legacy, calls)
+    saved = page.evaluate("readRankCache('recipes')")
+    assert saved == [{"place": i+1, "avatar": photo if i == 0 else ""} for i in range(size)]
+    before = len(calls)
+    size = 2
+    page.get_by_role("button", name="Серия", exact=True).click()
+    expect(page.locator(".podium-member")).to_have_count(2)
+    expect(page.locator(".place-1 img")).to_have_count(1)
+    assert calls[before:] == ["study_leaderboard_members"]
+    size = 1
+    page.get_by_role("button", name="Ошибки", exact=True).click()
+    expect(page.locator(".rank-link")).to_be_visible()
+    for dark in (True, False):
+        page.evaluate("v=>setTheme(v)", dark)
+        assert page.evaluate("document.documentElement.scrollWidth===innerWidth")
+        assert page.locator(".place-1").bounding_box()["width"] >= 265
+    opener = page.get_by_role("button", name="Открыть профиль: Участник 0, место 1")
+    opener.focus()
+    opener.press("Enter")
+    expect(page.get_by_role("dialog")).to_contain_text("Обо мне в тесте")
+    page.keyboard.press("Escape")
+    expect(opener).to_be_focused()
+    unavailable = True
+    page.get_by_role("button", name="Рецепты", exact=True).click()
+    expect(page.locator("[data-rank-refresh]")).to_contain_text("Ждём ответа сервера")
+    expect(page.locator(".rank-avatar")).to_have_count(10)
+    expect(page.locator(".rank-name, .rank-score, .rank-open")).to_have_count(0)
+    page.close()
+
+
+def update(browser, url, root, current):
+    page = browser.new_page()
+    page.add_init_script("localStorage.setItem('pharma_tour_session_v1','1')")
+    page.goto(url)
+    page.wait_for_function("!!navigator.serviceWorker.controller")
+    page.get_by_role("button", name="Продолжить без профиля").click()
+    page.get_by_role("button", name="Тесты", exact=True).click()
+    page.get_by_role("button", name="I семестр", exact=True).click()
+    page.locator("[data-mode=semWrite]").click()
+    page.locator("#f-latin").fill("Первый ответ")
+    page.locator("#f-dose").fill("0,1")
+    page.locator("#f-group").fill("Группа")
+    page.locator("#primary").click()
+    page.locator("#primary").click()
+    field = page.locator("#f-latin")
+    field.fill("Exempli")
+    state = "()=>[cur().runId,cur().pos,cur().order[cur().pos][0],cur().state[0].correct]"
+    before = page.evaluate(state)
+    assert before[1] == 1 and before[3] is False
+    root[0] = current
+    page.evaluate("navigator.serviceWorker.ready.then(r=>r.update()).then(()=>true)")
+    page.wait_for_function("updateReady")
+    expect(field).to_be_focused()
+    expect(field).to_have_value("Exempli")
+    field.fill("Exempli secundi")
+    page.reload()
+    expect(field).to_have_value("Exempli secundi")
+    assert page.evaluate(state) == before
+    page.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("previous", type=Path)
+    parser.add_argument("current", type=Path)
+    parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
+    parser.add_argument("--executable")
+    args = parser.parse_args()
+    root = [args.previous.resolve()]
+    current = args.current.resolve()
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(ReleaseServer, root=root)) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_port}/"
+        with sync_playwright() as pw:
+            browser = getattr(pw, args.browser).launch(executable_path=args.executable)
+            update(browser, url, root, current)
+            for legacy in (False, True):
+                ranking(browser, url, legacy)
+            browser.close()
+        server.shutdown()
+    print(f"PASS {args.browser}: live PWA update, photo requests, legacy API, offline places, profile and focus")

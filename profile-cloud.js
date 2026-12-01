@@ -58,7 +58,7 @@ function createCloudProfileAuth(config){
     }catch{ throw new Error('Нет связи с сервером. Проверьте интернет и повторите попытку.'); }
     if(!response.ok){
       const details=await response.json().catch(()=>({}));
-      if(details.code==='PGRST202' && ['/rest/v1/rpc/study_leaderboard_members','/rest/v1/rpc/submit_study_completions'].includes(path)) return null;
+      if(details.code==='PGRST202' && ['/rest/v1/rpc/study_leaderboard_members','/rest/v1/rpc/study_member_avatars','/rest/v1/rpc/submit_study_completions'].includes(path)) return null;
       fail({...details,status:response.status});
     }
     return response.status===204 ? null : response.json();

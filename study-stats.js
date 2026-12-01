@@ -190,7 +190,7 @@ async function saveRankCache(metric,readers){
     for(let i=0;i<readers.length;i+=3){
       if(rankCacheUpdates.get(metric)!==update) return;
       const group=await Promise.all(readers.slice(i,i+3).map(read=>read()));
-      group.forEach((profile,j)=>places.push({place:i+j+1,avatar:profile?.avatar || ''}));
+      group.forEach((avatar,j)=>places.push({place:i+j+1,avatar:avatar || ''}));
     }
     const cache=await caches.open(rankCacheName);
     if(rankCacheUpdates.get(metric)===update) await cache.put(rankCacheKey(metric),new Response(JSON.stringify(places)));
@@ -217,34 +217,69 @@ const rankAvatarObserver=typeof IntersectionObserver==='function' ? new Intersec
     rankAvatarLoads.get(target)?.();
   }
 },{rootMargin:'100px'}) : null;
-async function showRankAvatar(target,readProfile){
+// Для переключения показателей держим только фото в памяти открытой страницы.
+const rankPhotos=new Map();
+const rankPhotoLifetime=60_000;
+let supportsRankPhotos=true;
+function cachedRankPhoto(id){
+  const own=profileAuth.current();
+  if(own?.id===id) return own.avatar || '';
+  const entry=rankPhotos.get(id);
+  if(entry && entry.until>Date.now()) return entry.avatar;
+  rankPhotos.delete(id);
+}
+function rememberRankPhoto(id,avatar){
+  rankPhotos.delete(id);
+  rankPhotos.set(id,{avatar,until:Date.now()+rankPhotoLifetime});
+  if(rankPhotos.size>40) rankPhotos.delete(rankPhotos.keys().next().value);
+  return avatar;
+}
+function loadRankPhotos(rows){
+  const members=rows.map(row=>row.member_id).filter(id=>id && cachedRankPhoto(id)===undefined);
+  if(!members.length || !supportsRankPhotos) return null;
+  return profileAuth.studyRpc('study_member_avatars',{members}).then(photos=>{
+    if(photos===null){ supportsRankPhotos=false; return null; }
+    const result=new Map(photos.map(photo=>[photo.member_id,photo.avatar || '']));
+    for(const id of members) rememberRankPhoto(id,result.get(id) || '');
+    return result;
+  });
+}
+async function showRankAvatar(target,readPhoto){
   try{
-    const profile=await readProfile();
-    if(!target.isConnected || !profile?.avatar) return;
+    const src=await readPhoto();
+    if(!target.isConnected || !src) return;
     const photo=new Image();
     photo.alt='';
-    photo.src=profile.avatar;
+    photo.src=src;
     await photo.decode();
     if(target.isConnected) target.replaceChildren(photo);
   }catch{ /* Инициалы остаются, если фото не загрузилось. */ }
 }
-function bindRankMember(element,row,metric){
+function bindRankMember(element,row,metric,batch){
   let profileRequest;
   const readProfile=()=>profileRequest ??= row.profile ? Promise.resolve(row.profile) :
     profileAuth.studyRpc('study_member_profile',{member:row.member_id}).then(rows=>rows[0]).catch(error=>{
       profileRequest=undefined;
       throw error;
     });
+  const readPhoto=async()=>{
+    if(row.profile) return row.profile.avatar;
+    if(!row.member_id) return '';
+    const cached=cachedRankPhoto(row.member_id);
+    if(cached!==undefined) return cached;
+    const photos=await batch;
+    if(photos) return photos.get(row.member_id) || '';
+    return rememberRankPhoto(row.member_id,(await readProfile())?.avatar || '');
+  };
   element.querySelector('.rank-open').addEventListener('click',()=>openRankProfile(row,metric,readProfile));
   if(row.profile || row.member_id){
     const avatar=element.querySelector('.rank-avatar');
     if(rankAvatarObserver){
-      rankAvatarLoads.set(avatar,()=>showRankAvatar(avatar,readProfile));
+      rankAvatarLoads.set(avatar,()=>showRankAvatar(avatar,readPhoto));
       rankAvatarObserver.observe(avatar);
-    }else showRankAvatar(avatar,readProfile);
-    return readProfile;
+    }else showRankAvatar(avatar,readPhoto);
   }
-  return ()=>null;
+  return readPhoto;
 }
 function rankMember(row,placement,metric){
   const podium=placement<=3;
@@ -257,11 +292,13 @@ function rankMember(row,placement,metric){
     : esc(initials);
   const avatar=`<span class="rank-avatar" aria-hidden="true">${picture}</span>`;
   const identity=cached ? '' : `<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
-  const score=cached ? '' : `<b class="rank-score">${metricNumber(metric,row.score)}</b>`;
+  const unit=metric==='recipes' ? plural(row.score,'рецепт','рецепта','рецептов') :
+    metric==='mistakes' ? plural(row.score,'ошибка','ошибки','ошибок') : '';
+  const score=cached ? '' : `<b class="rank-score">${metricNumber(metric,row.score)}${podium && unit?' '+unit:''}</b>`;
   const action=row.profile || row.member_id ? 'Открыть профиль' : 'Посмотреть результат';
   const open=cached ? '' : `<button type="button" class="rank-open" aria-haspopup="dialog" aria-label="${action}: ${esc(name)}, место ${placement}"></button>`;
   return `<li class="${className}" value="${placement}">${open}${podium
-    ? `${avatar}${identity}${score}<span class="rank-step" aria-label="Место ${placement}">${placement}</span>`
+    ? `${avatar}${identity}${score}${cached?'':`<span class="rank-link" aria-hidden="true">${action} ›</span>`}<span class="rank-step" aria-label="Место ${placement}">${placement}</span>`
     : `<span class="rank-position">${placement}</span>${avatar}${identity}${score}`}</li>`;
 }
 async function openRankProfile(row,metric,readProfile){
@@ -282,12 +319,13 @@ async function openRankProfile(row,metric,readProfile){
       ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div>${profileBio(account.bio)}<dl class="profile-stats">${statsGrid(account)}</dl>`;
   }catch{ if(body.isConnected) body.textContent='Не удалось загрузить профиль. Откройте его ещё раз.'; }
 }
-function insertRankMember(container,row,place,metric){
+function insertRankMember(container,row,place,metric,batch){
   const target=container.querySelector(place<=3 ? '.rank-podium' : '.rank-list');
   target.insertAdjacentHTML('beforeend',rankMember(row,place,metric));
-  if(!row.cached) return bindRankMember(target.lastElementChild,row,metric);
+  if(!row.cached) return bindRankMember(target.lastElementChild,row,metric,batch);
 }
 async function startRanking(container,metric){
+  rankAvatarObserver?.disconnect();
   if(profileAuth.remote){
     const places=await readRankCache(metric);
     if(!container.isConnected) return;
@@ -325,7 +363,9 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
       delete container.dataset.rankCached;
       rankRefresh(container,'');
     }
-    const readers=rows.slice(0,20).map((row,i)=>insertRankMember(container,row,offset+i+1,metric));
+    const page=rows.slice(0,20);
+    const batch=initial && remote ? loadRankPhotos(page.slice(0,rankCacheLimit)) : null;
+    const readers=page.map((row,i)=>insertRankMember(container,row,offset+i+1,metric,i<rankCacheLimit ? batch : null));
     if(initial && remote) saveRankCache(metric,readers.slice(0,rankCacheLimit));
     status.textContent=rows.length || offset ? '' : 'Пока нет результатов по этому показателю.';
     more.hidden=rows.length<=20;

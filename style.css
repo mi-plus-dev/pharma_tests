@@ -1065,5 +1065,14 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 .rank-open{position:absolute;inset:0;z-index:1;width:100%;height:100%;border:0;border-radius:8px;background:transparent;cursor:pointer}
 .rank-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rank-open:is(:hover,:focus-visible)~.rank-name{text-decoration:underline;text-underline-offset:3px}
+.rank-link{display:none}
+.rank-open~.rank-name::after,.rank-row .rank-open~.rank-score::after{content:"";display:inline-block;width:.42em;height:.42em;margin:0 .2em .12em .45em;border:solid var(--accent);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.rank-row .rank-open~.rank-name::after,.podium-member:only-child .rank-name::after{display:none}
+.podium-member:only-child{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"photo name place" "photo score place" "photo link place";align-items:center;gap:3px 14px;padding:16px;text-align:left;background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--medal);border-radius:14px}
+.podium-member:only-child .rank-avatar{grid-area:photo;margin:0}
+.podium-member:only-child .rank-name{grid-area:name;font-size:16px}
+.podium-member:only-child .rank-score{grid-area:score;margin:0}
+.podium-member:only-child .rank-link{grid-area:link;display:block;margin-top:3px;font-size:13px;font-weight:600;color:var(--accent)}
+.podium-member:only-child .rank-step{grid-area:place;width:44px;min-height:44px;border-radius:50%}
 .rank-profile-body{display:grid;gap:16px;margin:16px 0}
 .rank-profile-body h3,.rank-profile-body p{margin:0;overflow-wrap:anywhere}
