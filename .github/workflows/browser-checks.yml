@@ -23,14 +23,14 @@ jobs:
       matrix:
         browser: [chromium, webkit]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install Playwright and browser
@@ -49,7 +49,7 @@ jobs:
           url=http://127.0.0.1:8765
           curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null "$url/"
           for test in card_selection resume_test written_doses library_progress; do
-            python "tools/tests/$test.py" "$url" --browser "$BROWSER"
+            python "tools/tests/$test.py" "$url/?nocount=1" --browser "$BROWSER"
           done
       - name: Check ranking and service worker update
         run: |
