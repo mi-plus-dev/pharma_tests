@@ -100,13 +100,18 @@ function syncStudy(owner){
   if(studySyncs.has(owner)) return studySyncs.get(owner);
   const task=(async()=>{
     while(owner===studyOwner()){
-      const batch=studyRecords(owner).filter(a=>!a.sent).slice(0,100);
-      if(batch.length){
-        const answers=batch.map(({run_id,question,study_day,written,correct})=>({run_id,question,study_day,written,correct}));
-        await profileAuth.studyRpc('submit_study_answers',{account:owner,answers},owner);
-        for(const a of batch){
-          if(!store.set(a.key,[a.study_day,4+Number(a.written)+2*Number(a.correct)])) throw new Error('Недостаточно памяти.');
+      const pending=studyRecords(owner).filter(a=>!a.sent);
+      if(pending.length){
+        for(let i=0;i<pending.length;i+=100){
+          if(owner!==studyOwner()) return;
+          const batch=pending.slice(i,i+100);
+          const answers=batch.map(({run_id,question,study_day,written,correct})=>({run_id,question,study_day,written,correct}));
+          await profileAuth.studyRpc('submit_study_answers',{account:owner,answers},owner);
+          for(const a of batch){
+            if(!store.set(a.key,[a.study_day,4+Number(a.written)+2*Number(a.correct)])) throw new Error('Недостаточно памяти.');
+          }
         }
+        // За время отправки могли появиться новые ответы. Завершения отправляем после них.
         continue;
       }
       const completed=studyCompletions(owner).filter(run=>!run.sent).slice(0,100);
@@ -401,7 +406,7 @@ function viewRanking(){
 }
 document.addEventListener('click',event=>{
   const metric=event.target.closest('[data-rank-metric]')?.dataset.rankMetric;
-  if(metric && Object.hasOwn(STUDY_METRICS,metric) && metric!==rankingMetric){ rankingMetric=metric; render(); }
+  if(metric && hasOwn(STUDY_METRICS,metric) && metric!==rankingMetric){ rankingMetric=metric; render(); }
   const more=event.target.closest('[data-rank-more]');
   if(more) loadRanking(more.parentElement,rankingMetric,Number(more.dataset.offset));
 });

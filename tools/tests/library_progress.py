@@ -111,6 +111,29 @@ def ownership(browser, url):
     page.close()
 
 
+def sync_backlog(browser, url):
+    page = open_app(browser, url)
+    result = page.evaluate("""async()=>{
+      const owner='backlog', prefix=studyNamespace(owner)+'run/';
+      store.set(profileAuth.sessionKey,{user:{id:owner}});
+      for(let i=0;i<230;i++) store.set(prefix+i,['2026-12-01',3]);
+      const batches=[];
+      let retry=false;
+      profileAuth.studyRpc=async(name,{answers})=>{
+        batches.push(answers.length);
+        if(batches.length===1) store.set(prefix+230,['2026-12-01',3]);
+        if(batches.length===2) throw Error('offline');
+        return answers.length;
+      };
+      try{await syncStudy(owner)}catch{retry=true}
+      const first=studyRecords(owner).filter(a=>a.sent).length;
+      await syncStudy(owner);
+      return [retry,first,batches,studyRecords(owner).filter(a=>a.sent).length];
+    }""")
+    assert result == [True,100,[100,100,100,31],231], result
+    page.close()
+
+
 def offline_logout(browser, url):
     page = open_app(browser, url)
     page.route("**/rest/v1/profiles?*", lambda route: route.fulfill(json=[
@@ -148,6 +171,7 @@ if __name__ == "__main__":
         for count in (501,1000):
             backups(browser,args.url,count)
             print("PASS backup and repeated import",count,flush=True)
+        sync_backlog(browser,args.url)
         ownership(browser,args.url)
         offline_logout(browser,args.url)
         print("PASS account switch and offline logout",flush=True)

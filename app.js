@@ -9,6 +9,7 @@ Object.setPrototypeOf(INFO, null);   // название препарата вр
    ДАННЫЕ: [название, доза/форма, путь введения, группа, латынь]
    ========================================================= */
 /* ===== «Мои рецепты» в тестах: включённые рецепты дописываются в конец DB ===== */
+function hasOwn(object,key){ return Object.prototype.hasOwnProperty.call(object,key); }
 const MYRX_KEY = 'pharma_myrx_v1';
 const MYRX_TEST_ID = /^(exam|s[01]|b[0-4]|g_[a-z0-9]{1,12})$/;   // g_<id> — рецепт входит в группу
 const MYGRP_KEY = 'pharma_myrx_groups_v1';
@@ -989,7 +990,7 @@ function restoreView(v = objOf(store.get(KEYS.view))){
   for(const k of OLD_BLOCK_KEYS) if(store.has(k)){ store.del(k); migrated = true; }
   if(migrated && LISTS[PARENT[m]]) m = PARENT[m];
   if(m==='semQuiz' || m==='semWrite'){ const S = loadSession(m); if(S){ semSess = S; mode = m; } }
-  else if((Object.hasOwn(VIEWS,m) && m!=='groupCards') || Object.hasOwn(LISTS,m) || m==='quiz' || m==='write') mode = m;
+  else if((hasOwn(VIEWS,m) && m!=='groupCards') || hasOwn(LISTS,m) || m==='quiz' || m==='write') mode = m;
   else if(SESSION[m]?.collection) openCollection(m, true);
   else if(SESSION[m]?.grp){ if(myGrpOk() && myGrpPool(curGrp).length) openBlock(m, curGrp, true); }
   else if(m==='groupCards'){
@@ -3910,6 +3911,7 @@ document.addEventListener('keydown', e => {
   if(t.id==='refQuery'){ if(e.key==='Enter'){ e.preventDefault(); t.blur(); } return; }
   if(sheetRoot.childElementCount || (t.closest && t.closest('input, textarea, select'))) return;
   if(e.key==='ArrowRight' || e.key==='ArrowLeft'){
+    if(e.shiftKey || hasTextSelection()) return;
     const cfg = swipeConfig(), fwd = e.key==='ArrowRight';
     if(cfg && (fwd ? cfg.canNext : cfg.canPrev)){ e.preventDefault(); (fwd ? cfg.next : cfg.prev)(); }
   } else if(e.key==='Enter'){
@@ -3922,6 +3924,11 @@ document.addEventListener('keydown', e => {
 });
 
 /* ===================== Свайп карточек ===================== */
+function hasTextSelection(){
+  const field=document.activeElement;
+  return window.getSelection()?.isCollapsed===false ||
+    (field?.matches('input, textarea') && field.selectionEnd>field.selectionStart);
+}
 function swipeConfig(){
   if(mode==='groupCards'){
     const n = cardSet(cards.block).items.length;
@@ -3932,7 +3939,8 @@ function swipeConfig(){
   return {canPrev: S.pos>0, canNext: S.pos<S.order.length, prev, next: () => { const c = cur(); if(c && c.state[c.pos].checked) next(true); else skip(); }};
 }
 (function(){
-  const THRESH = 70;
+  const THRESH = 70, HOLD_MS = 350;
+  let startedAt = 0;
   let el = null, cfg = null, sx = 0, sy = 0, dx = 0, active = false, locked = false, pid = null, raf = 0, suppress = false;
   function frame(){
     raf = 0;
@@ -3942,16 +3950,24 @@ function swipeConfig(){
     el.style.opacity = String(Math.max(0.4, 1 - Math.abs(x)/320));
   }
   view.addEventListener('pointerdown', e => {
-    if(e.pointerType==='mouse' && e.button!==0) return;
+    if(!e.isPrimary){ end(false); return; }
+    if(e.button!==0 || hasTextSelection()) return;
     const card = e.target.closest('.card[data-swipe]');
-    // мышью по полю ввода — выделение текста; пальцем по полю — свайп работает как на остальной карточке
-    if(!card || e.target.closest('.kb-bar') || (e.pointerType==='mouse' && e.target.closest('input,textarea,select'))) return;
+    if(!card || e.target.isContentEditable || e.target.closest('.kb-bar, input, textarea, select')) return;
+    // Мышью текст выделяют сразу, пальцем — после удержания.
+    if(e.pointerType==='mouse' && !e.target.closest('button') &&
+       Array.from(e.target.childNodes).some(node=>node.nodeType===Node.TEXT_NODE && node.textContent.trim())) return;
+    startedAt = e.timeStamp;
     cfg = swipeConfig();
     if(!cfg) return;
     el = card; sx = e.clientX; sy = e.clientY; dx = 0; active = true; locked = false; pid = e.pointerId;
   });
   view.addEventListener('pointermove', e => {
     if(!active || e.pointerId!==pid) return;
+    if(hasTextSelection() || (!locked && e.timeStamp-startedAt>=HOLD_MS)){
+      end(false);
+      return;
+    }
     const mx = e.clientX - sx, my = e.clientY - sy;
     if(!locked){
       if(Math.abs(my)>10 && Math.abs(my)>Math.abs(mx)){ active = false; return; } // вертикальная прокрутка
@@ -3992,8 +4008,10 @@ function swipeConfig(){
       el.style.opacity = '';
     }
   }
-  view.addEventListener('pointerup', () => end(true));
-  view.addEventListener('pointercancel', () => end(false));
+  view.addEventListener('contextmenu', () => end(false));
+  document.addEventListener('selectionchange', () => { if(active && hasTextSelection()) end(false); });
+  view.addEventListener('pointerup', e => { if(e.pointerId===pid) end(!hasTextSelection()); });
+  view.addEventListener('pointercancel', e => { if(e.pointerId===pid) end(false); });
   view.addEventListener('click', e => { if(suppress){ e.stopPropagation(); e.preventDefault(); } }, true);
 })();
 

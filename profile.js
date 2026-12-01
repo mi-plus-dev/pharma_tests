@@ -6,7 +6,7 @@ const LEGACY_PROFILE_ROUTES = new Set(['profileConfirm','profileForgot','profile
 
 function resolveProfileRoute(route){
   if(LEGACY_PROFILE_ROUTES.has(route)) route = 'profile';
-  if(!Object.hasOwn(PROFILE_PARENT, route) || (profileAuth.remote && profileAuth.status!=='ready')) return route;
+  if(!hasOwn(PROFILE_PARENT, route) || (profileAuth.remote && profileAuth.status!=='ready')) return route;
   if(profileAuth.current()) return route === 'profileEdit' ? route : 'profile';
   return route === 'profileEdit' ? 'profile' : route;
 }
@@ -47,7 +47,7 @@ function viewProfile(){
     `type="password" autocomplete="${fresh?'new-password':'current-password'}" maxlength="256" ${fresh?'minlength="8"':''} required`);
   const nick = (value='') => profileField('Ник (необязательно)','nick','autocomplete="nickname" maxlength="40"',value);
   const name = (value='') => profileField('Имя','name','autocomplete="name" maxlength="60" required',value);
-  const bioField = () => remote && !Object.hasOwn(account,'bio') ? '' :
+  const bioField = () => remote && !hasOwn(account,'bio') ? '' :
     `<label class="profile-field">Обо мне <small>Текст виден в рейтинге · до 500 символов</small>
        <textarea class="input" name="bio" rows="4" maxlength="500">${esc(account.bio || '')}</textarea></label>`;
   const guest = '<button type="button" class="profile-link" data-act="go" data-mode="menu">Продолжить без профиля</button>';
@@ -189,7 +189,7 @@ document.addEventListener('click', async event=>{
   }finally{ button.disabled=false; }
 });
 addEventListener('profile-session-change', ()=>{
-  if(Object.hasOwn(PROFILE_PARENT,mode)) render();
+  if(hasOwn(PROFILE_PARENT,mode)) render();
 });
 addEventListener('storage', event=>{
   if(profileAuth.remote){
@@ -199,5 +199,5 @@ addEventListener('storage', event=>{
     }catch{ /* Перечитаем сессию через SDK. */ }
     profileAuth.invalidate();
   }else if(event.key && event.key!==profileAuth.sessionKey && !event.key.startsWith(profileAuth.prefix)) return;
-  if(Object.hasOwn(PROFILE_PARENT,mode)) render();
+  if(hasOwn(PROFILE_PARENT,mode)) render();
 });

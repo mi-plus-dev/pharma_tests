@@ -157,9 +157,8 @@ svg{display:block;flex:none}
 
 /* ===================== Карточка вопроса ===================== */
 .card{position:relative;margin-top:4px;padding:22px 18px 20px;border:2px solid var(--edge);border-radius:var(--r-lg);background:var(--card);box-shadow:var(--shadow)}
-.card[data-swipe]{touch-action:pan-y;-webkit-user-select:none;user-select:none}
-.card[data-swipe] input{-webkit-user-select:text;user-select:text}
-.card[data-swipe] input{touch-action:pan-y}
+.card[data-swipe]{touch-action:pan-y pinch-zoom;-webkit-touch-callout:default}
+.card[data-swipe] input,.card[data-swipe] textarea{touch-action:auto;-webkit-user-select:text;user-select:text}
 .card-tag{display:flex;justify-content:center;margin:-4px 0 14px}
 .card-tag .chip{padding:5px 11px;border-radius:6px;background:var(--green);color:var(--on-btn);font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 .drug{margin-bottom:18px;padding-bottom:16px;border-bottom:2px solid transparent;text-align:center}

@@ -101,8 +101,11 @@ def update(browser, url, root, current):
     page.locator("#f-latin").fill("Первый ответ")
     page.locator("#f-dose").fill("0,1")
     page.locator("#f-group").fill("Группа")
-    page.locator("#primary").click()
-    page.locator("#primary").click()
+    page.get_by_role("button", name="Проверить", exact=True).click()
+    next_question = page.get_by_role("button", name="Далее", exact=True)
+    expect(next_question).to_be_visible()
+    page.wait_for_function("Date.now()-checkedAt>=200")
+    next_question.click()
     field = page.locator("#f-latin")
     field.fill("Exempli")
     state = "()=>[cur().runId,cur().pos,cur().order[cur().pos][0],cur().state[0].correct]"

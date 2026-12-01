@@ -58,8 +58,7 @@ def profile_request(page, method, user_id, authenticated=True):
 
 def upload_avatar(page):
     png = base64.b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8"
-        "/x8AAwMCAO+aB1sAAAAASUVORK5CYII="
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGOQ+A8AATIBGIrS1eQAAAAASUVORK5CYII="
     )
     page.locator('[name="photo"]').set_input_files(
         {"name": "avatar.png", "mimeType": "image/png", "buffer": png}
