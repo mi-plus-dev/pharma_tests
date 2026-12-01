@@ -41,6 +41,17 @@ function studyCompletions(owner){
       study_day:value[0],questions:value[1],sent:!!value[2]}] : [];
   });
 }
+// Для серии все встроенные вопросы этого круга должны принадлежать одному участнику.
+function studyRunCoverage(session, owner){
+  const prefix=studyNamespace(owner)+session.runId+'/';
+  let questions=0, answered=0;
+  session.order.forEach((drug, index)=>{
+    if(MY_SET.has(drug)) return;
+    questions++;
+    if(store.has(prefix+index)) answered++;
+  });
+  return {questions,answered};
+}
 function recordStudyAnswer(session,written,correct){
   const owner=studyOwner(), date=new Date();
   const day=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
@@ -54,8 +65,8 @@ function recordStudyAnswer(session,written,correct){
 
   const config=SESSION[session.mode];
   if(!config.dynamic && session.state.every(answer=>answer.checked) && !store.has(prefix+'complete')){
-    const questions=session.order.filter(drug=>!MY_SET.has(drug)).length;
-    if(questions>1 && !store.set(prefix+'complete',[day,questions])){
+    const {questions,answered}=studyRunCoverage(session,owner);
+    if(questions>1 && answered===questions && !store.set(prefix+'complete',[day,questions])){
       announce('Не удалось сохранить завершение теста на устройстве.');
     }
   }
@@ -120,6 +131,7 @@ function studyPanel(){
   const owner=studyOwner(), remote=profileAuth.remote && owner;
   const cacheKey='pharma_totals_v2:'+studyNamespace(owner);
   const local=summarizeStudy(studyRecords(owner),studyCompletions(owner));
+  const cached=remote && store.get(cacheKey);
   if(remote) queueMicrotask(async()=>{
     const panel=document.getElementById('studyPanel');
     if(!panel) return;
@@ -133,15 +145,14 @@ function studyPanel(){
         panel.querySelector('small').textContent='По всем устройствам';
       }
     }catch{
-      if(panel.isConnected){
-        panel.querySelector('dl').innerHTML=statsGrid(local);
-        panel.querySelector('small').textContent='На этом устройстве · нет связи с рейтингом';
+      if(panel.isConnected && owner===studyOwner()){
+        panel.querySelector('small').textContent=cached ? 'Последние данные с сервера · нет связи' : 'На этом устройстве · нет связи с рейтингом';
       }
     }
   });
   return `<section class="profile-panel study-panel" id="studyPanel"><h2>Статистика обучения</h2>
     <p>Для серии пройдите целиком хотя бы один встроенный тест за день. Засчитываются оба режима. Любая ошибка во встроенных рецептах прерывает серию.</p>
-    <dl class="profile-stats">${statsGrid((remote && store.get(cacheKey)) || local)}</dl>
+    <dl class="profile-stats">${statsGrid(cached || local)}</dl>
     <small>${remote?'Синхронизация…':owner?'На этом устройстве':'Гостевой прогресс на этом устройстве'}</small></section>`;
 }
 function publicLabel(value){

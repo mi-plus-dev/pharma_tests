@@ -1797,6 +1797,10 @@ function viewSummary(S, cfg, t){
   } else {
     heading = cfg.grp ? 'Папка пройдена' : cfg.block ? `Блок ${S.block+1} пройден` : 'Круг завершён';
     primary = `<button class="btn btn-primary" type="button" data-act="restart">${cfg.block ? 'Пройти заново' : 'Новый круг'}</button>`;
+    if(!cfg.grp && !cfg.collection && !skipped.length){
+      const {questions,answered} = studyRunCoverage(S,studyOwner());
+      if(answered>0 && answered<questions) note = '<p class="summary-note">В вашей статистике только часть ответов этого круга. Для серии пройдите целый тест в одном профиле или целиком как гость.</p>';
+    }
     if(nm) after = '<button class="btn btn-secondary btn-block after" type="button" data-act="go" data-mode="mistakes">Работа над ошибками</button>';
   }
   setTop({back: cfg.grp ? myGrpName(S.block) : cfg.block ? 'Блоки' : cfg.dynamic ? 'Ошибки' : cfg.sem ? semName(S.sem) : cfg.collection ? 'Избранные тесты' : mode==='quiz' ? 'Тест' : 'Впиши сам', compact:true, score:t, progress:1});
@@ -2067,6 +2071,7 @@ function myrxMissing(r){
 }
 // Путь введения и группа для вставленного текста: по латинскому названию из справочника, иначе по словам в Signa
 function myrxGuess(r){
+  if(r.group && r.route) return;
   const lat = x => normalizeAnswer(String(x).replace(/\s*\(.*\)\s*$/, ''));
   const key = lat(r.latin);
   const d = key ? DB.slice(0, BASE_LEN).find(x => lat(x[4])===key) : null;
@@ -2079,7 +2084,7 @@ function myrxGuess(r){
     if(hit) r.route = hit[1];
   }
 }
-function myrxError(r){
+function myrxError(r, localNames){
   const F = myrxForm(r.form);
   if(!r.drug.trim()) return 'Впишите название препарата — из справочника или своё.';
   if(!r.latin.trim()) return 'Впишите латинское название препарата.';
@@ -2091,7 +2096,9 @@ function myrxError(r){
   const key = r.drug.trim().toLowerCase();
   if(DB.slice(0, BASE_LEN).some(d => d[0].trim().toLowerCase()===key))
     return 'Препарат с таким названием уже есть в справочнике. Измените название (например, добавьте «(мой)»).';
-  if(myrxLoad().some(x => x.id!==r.id && x.drug.trim().toLowerCase()===key))
+  const duplicate = localNames ? localNames.has(key) && localNames.get(key)!==r.id
+    : myrxLoad().some(x => x.id!==r.id && x.drug.trim().toLowerCase()===key);
+  if(duplicate)
     return 'Среди ваших рецептов уже есть препарат с таким названием.';
   if(!r.route.trim()) return 'Укажите путь введения (например, внутрь или в/в).';
   if(!r.group.trim()) return 'Укажите фармакологическую группу.';
@@ -2187,14 +2194,14 @@ function myrxDownload(text, name){
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
-// Из чужого файла берём только известные поля нужного типа и длины
+// Из файла берём известные поля. Текст старых рецептов и записей из бота сохраняем целиком.
 function myrxSanitize(x){
   if(!x || typeof x!=='object' || Array.isArray(x)) return null;
   const r = {...myrxBlankDraft(), form: MYRX_FORMS.some(f => f.id===x.form) ? x.form : 'tab'};
   for(const k of ['drug', 'latin', 'dose', 'vol', 'num', 'signa', 'group', 'route'])
-    r[k] = (typeof x[k]==='string' || (typeof x[k]==='number' && isFinite(x[k]))) ? String(x[k]).trim().slice(0, 300) : '';   // объекты, списки и т. п. — пусто
+    r[k] = (typeof x[k]==='string' || (typeof x[k]==='number' && isFinite(x[k]))) ? String(x[k]).trim() : '';   // объекты, списки и т. п. — пусто
   r.tests = Array.isArray(x.tests) ? [...new Set(x.tests.filter(t => typeof t==='string' && MYRX_TEST_ID.test(t)))] : [];
-  r.abbr = false;   // сокращения подбираются автоматически
+  r.abbr = x.abbr===true;   // сохраняем поле прежнего формата при обмене файлами
   if(!r.drug && r.latin) r.drug = r.latin;   // название обязательно: у старых файлов берём латинское
   return r;
 }
@@ -2305,7 +2312,7 @@ function myrxImpRun(text){
 function myrxBack(msg){ myrxSheet(myrxImpHtml1()); myrxImpErr(msg); }
 function myrxImpFile(file){
   if(!file) return;
-  if(file.size > 1024 * 1024){ myrxImpErr('Файл слишком большой для списка рецептов (больше 1 МБ).'); return; }
+  if(file.size > 16 * 1024 * 1024){ myrxImpErr('Файл слишком большой для списка рецептов (больше 16 МБ).'); return; }
   const fr = new FileReader();
   fr.onload = () => { myrxLastText = ''; myrxImpRun(String(fr.result || '')); };
   fr.onerror = () => myrxImpErr('Не удалось открыть файл.');
@@ -2330,9 +2337,7 @@ function myrxJsonSrc(text){
   if(!src.length) return {error:'Список рецептов пуст.'};
   return {data, src};
 }
-function myrxPlan(text, fill){
-  const pr = myrxJsonSrc(text); if(pr.error) return pr;
-  const data = pr.data, src = fill || pr.src;
+function myrxPlan(data, src){
   // группы из файла: совпавшие по id или названию привязываем к своим, остальные создадим
   const gl = myGrpLoad(), gmap = new Map(), groups = []; let groupsCut = 0;
   if(!Array.isArray(data) && Array.isArray(data.groups)) for(const x of data.groups.slice(0, 30)){
@@ -2346,9 +2351,10 @@ function myrxPlan(text, fill){
     groups.push({id, name}); gmap.set(id, id);
   }
   const list = myrxLoad(), seen = new Set(list.map(myrxKey)), names = new Set(), localByKey = new Map(list.map(x => [myrxKey(x), x]));
+  const localNames = new Map(list.map(r => [r.drug.trim().toLowerCase(), r.id]));
   const room = Math.max(0, MYRX_MAX - list.length);
-  const p = {items:[], fresh:[], merge:[], groups, groupsCut, tests:new Set(), dup:0, bad:0, cut:0, over:Math.max(0, src.length - 500)};
-  for(const raw of src.slice(0, 500)){
+  const p = {items:[], fresh:[], merge:[], groups, groupsCut, tests:new Set(), dup:0, bad:0, cut:0};
+  for(const raw of src){
     const r = myrxSanitize(raw);
     if(!r){ p.bad++; p.items.push({st:'bad', name:'Запись без названия', why:'Это не рецепт'}); continue; }
     r.tests = [...new Set(r.tests.map(t => t.startsWith('g_') ? (gmap.has(t.slice(2)) ? 'g_' + gmap.get(t.slice(2)) : '') : t).filter(Boolean))];
@@ -2357,14 +2363,14 @@ function myrxPlan(text, fill){
       // такой рецепт уже есть: пропускаем, но если в файле он состоит в группах — добавляем его в эти группы
       const ex = localByKey.get(myrxKey(r));
       const add = ex ? r.tests.filter(t => t.startsWith('g_') && !ex.tests.includes(t)) : [];
-      if(add.length && !myrxError({...ex, tests:[...ex.tests, ...add]})){
+      if(add.length && !myrxError(ex, localNames)){
         p.merge.push({id:ex.id, add}); add.forEach(t => p.tests.add(t));
         p.items.push({st:'dup', name, why:'Уже есть — будет добавлен в папку из файла'});
       } else p.items.push({st:'dup', name, why:'Уже есть в вашем списке — будет пропущен'});
       p.dup++; continue;
     }
-    let err = myrxError(r), cut = false;
-    if(err && r.tests.length){ r.tests = []; cut = true; err = myrxError(r); }   // для тестов не подошёл — сохраняем только в разделе
+    let err = myrxError(r, localNames), cut = false;
+    if(err && r.tests.length){ r.tests = []; cut = true; err = myrxError(r, localNames); }   // для тестов не подошёл — сохраняем только в разделе
     const nm = r.drug.toLowerCase();
     if(err){ p.bad++; p.items.push({st:'bad', name, why:err}); continue; }
     if(names.has(nm)){ p.bad++; p.items.push({st:'bad', name, why:'В файле уже есть препарат с таким названием'}); continue; }
@@ -2382,7 +2388,7 @@ function myrxPlan(text, fill){
   return p;
 }
 function myrxImpHtml2(p){
-  const n = p.fresh.length, total = p.items.length, act = n + p.merge.length;
+  const n = p.fresh.length, total = p.total, act = n + p.merge.length;
   const MARK = {new:'+', cut:'~', dup:'=', bad:'✕'};
   const stat = (cls, t) => `<span class="my-stat ${cls}">${t}</span>`;
   const stats = [
@@ -2397,7 +2403,7 @@ function myrxImpHtml2(p){
     <p class="my-sum">В файле ${myrxRecipes(total)}</p>
     <div class="my-stats">${stats}</div>
     ${p.groupsCut ? `<p class="my-warn">Можно иметь не больше 30 папок. Не создано папок: ${p.groupsCut}, их рецепты войдут без папки.</p>` : ''}
-    ${p.over ? `<p class="my-warn">За один раз добавляется не больше 500 рецептов. Остальные (${p.over}) не учтены.</p>` : ''}
+    ${p.over ? `<p class="my-warn">За один раз добавляется не больше ${MYRX_MAX} рецептов. Остальные (${p.over}) не учтены.</p>` : ''}
     <ul class="my-plan" aria-label="Список рецептов из файла">${p.items.map(it => `<li class="my-plan-i is-${it.st}">
       <span class="my-plan-m" aria-hidden="true">${MARK[it.st]}</span>
       <span class="my-plan-t"><b>${esc(it.name)}</b><small>${esc(it.why)}</small></span></li>`).join('')}</ul>
@@ -2409,16 +2415,26 @@ function myrxImpHtml2(p){
       <button class="btn btn-primary" type="button" data-act="myrxImpGo"${act ? '' : ' disabled'}>${n ? 'Добавить ' + n : act ? 'Применить' : 'Добавить'}</button>
     </div>`);
 }
-function myrxImportCommit(){
-  const p = myrxPlanCur;
-  if(!p || (!p.fresh.length && !p.merge.length)) return;
+function myrxImportCommit(p){
+  if(!p || p!==myrxPlanCur || (!p.fresh.length && !p.merge.length)) return;
   const base = Date.now();
   const fresh = p.fresh.map((r, i) => ({...r, id: base.toString(36) + Math.random().toString(36).slice(2, 6) + i, t: base}));
   const before = myrxLoad(), oldGroups = myGrpLoad();
+  if(p.library!==loadCache.get(MYRX_KEY).raw || p.folders!==loadCache.get(MYGRP_KEY).raw){
+    p.refresh();
+    myrxImpErr('Библиотека изменилась в другой вкладке. Проверьте обновлённый список.');
+    return;
+  }
   const cur = before.map(x => { const m = p.merge.find(q => q.id===x.id); return m ? {...x, tests:[...new Set([...x.tests, ...m.add])]} : x; });
   const fail = () => { myrxImpErr('Не удалось сохранить: память устройства заполнена. Освободите место и повторите.'); };
-  if(!myrxStore([...fresh, ...cur])){ fail(); return; }
-  if(p.groups.length && !store.set(MYGRP_KEY, [...oldGroups, ...p.groups])){ myrxStore(before); fail(); return; }   // откат: рецепты без групп не оставляем
+  if(p.groups.length && !store.set(MYGRP_KEY, [...oldGroups, ...p.groups])){ fail(); return; }
+  if(!myrxStore([...fresh, ...cur])){
+    if(p.groups.length){
+      if(p.folders===null) store.del(MYGRP_KEY);
+      else store.set(MYGRP_KEY, oldGroups);
+    }
+    fail(); return;
+  }
   const lines = [];
   if(p.groups.length) lines.push('Создано папок: ' + p.groups.length);
   if(p.merge.length) lines.push('Уже были, добавлены в папки: ' + p.merge.length);
@@ -2427,7 +2443,7 @@ function myrxImportCommit(){
   if(p.cut) lines.push('Добавлены без участия в тестах: ' + p.cut);
   if(p.skipped) lines.push('Пропущено при дополнении: ' + p.skipped);
   if(p.bad) lines.push('Не прошли проверку: ' + p.bad);
-  if(p.over) lines.push('Сверх лимита в 500, не учтены: ' + p.over);
+  if(p.over) lines.push('Сверх лимита в ' + MYRX_MAX + ', не учтены: ' + p.over);
   const note = {kind: lines.length ? 'warn' : 'ok', title: fresh.length ? 'Добавлено: ' + myrxRecipes(fresh.length) : 'Рецепты добавлены в папки', lines};
   try{ sessionStorage.setItem(MYRX_NOTE, JSON.stringify(note)); }catch(_){}
   myrxPlanCur = null; myrxLastText = '';
@@ -2544,13 +2560,21 @@ function myrxFillAdvance(){
 function myrxJsonRun(text){
   const pr = myrxJsonSrc(text); if(pr.error){ myrxImpErr(pr.error); return; }
   const seen = new Set(myrxLoad().map(myrxKey));
-  const recs = pr.src.slice(0, 500).map(raw => { const r = myrxSanitize(raw); if(r) myrxGuess(r); return r; });
+  const recs = pr.src.slice(0, MYRX_MAX).map(raw => { const r = myrxSanitize(raw); if(r) myrxGuess(r); return r; });
   myrxFillStart(recs.filter(r => r && !seen.has(myrxKey(r))), skip => {
-    const src = [...recs.filter(r => !r || !skip.has(r)), ...pr.src.slice(500)];
-    const plan = myrxPlan(text, src); if(plan.error){ myrxBack(plan.error); return; }
-    plan.skipped = skip.size;
-    myrxPlanCur = plan;
-    myrxImpHtml2(plan);
+    const src = recs.filter(r => !r || !skip.has(r));
+    function preview(){
+      const plan = myrxPlan(pr.data, src);
+      plan.skipped = skip.size;
+      plan.total = pr.src.length;
+      plan.over = Math.max(0, plan.total - MYRX_MAX);
+      plan.library = loadCache.get(MYRX_KEY).raw;
+      plan.folders = loadCache.get(MYGRP_KEY).raw;
+      plan.refresh = preview;
+      myrxPlanCur = plan;
+      myrxImpHtml2(plan);
+    }
+    preview();
   });
 }
 
@@ -2741,11 +2765,11 @@ function myGrpSave(){
 function myGrpDelete(id){
   const g = myGrpLoad().find(x => x.id===id); if(!g) return;
   const had = myrxLoad().some(r => r.tests.includes('g_' + id));
-  askConfirm('Удалить папку?', `Папка «${esc(g.name)}» пропадёт из списка тестов. Рецепты останутся в «Мои рецепты», но выйдут из неё.${had ? ' Прогресс тестов, куда входят ваши рецепты, будет сброшен.' : ''}`, 'Удалить', () => {
+  askConfirm('Удалить папку?', `Папка «${esc(g.name)}» пропадёт из списка тестов. Рецепты останутся в «Мои рецепты», но выйдут из неё.${had ? ' Прогресс этой папки будет сброшен.' : ''}`, 'Удалить', () => {
     const oldGroups = myGrpLoad(), oldRx = myrxLoad();
     if(!store.set(MYGRP_KEY, oldGroups.filter(x => x.id!==id))){ myrxStorageFail(); return; }
     if(had && !myrxStore(oldRx.map(r => ({...r, tests:r.tests.filter(t => t!=='g_' + id)})))){ store.set(MYGRP_KEY, oldGroups); myrxStorageFail(); return; }   // откат
-    for(const m of ['grpQuiz', 'grpWrite']) clearSaved(m, id);
+    myrxResetProgress(['g_' + id]);
     if(curGrp===id){ curGrp = ''; grpBack = 'tests'; }
     if(had) myrxApplied(undefined, true, []);
     else render();
@@ -2787,13 +2811,21 @@ function myrxSaveDraft(more){
     const e = $id('myrxErr'); if(e){ e.textContent = 'Можно хранить не больше ' + MYRX_MAX + ' рецептов. Удалите ненужные.'; e.hidden = false; }
     return;
   }
+  const previous = list[i];
+  const changedContent = previous && MYRX_EXPORT_FIELDS.some(k => k!=='tests' && k!=='abbr' && previous[k]!==item[k]);
+  const oldTests = new Set(previous?.tests || []), newTests = new Set(item.tests);
+  const ts = new Set([...oldTests, ...newTests].filter(t => changedContent || oldTests.has(t)!==newTests.has(t)));
   if(i >= 0) list[i] = item;
   else { item.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); list.unshift(item); }
-  const was = MY_ACTIVE.find(m => m.id===item.id);      // участвовал ли рецепт в тестах при загрузке
   const commit = () => {
     if(!myrxStore(list)){ myrxStorageFail(); return; }  // рецепт не записан — черновик остаётся
+    if(changedContent){
+      for(const m of [...MISTAKE_MODES, 'favQuiz', 'favWrite']){
+        if(store.get(KEYS[m])?.order?.includes(previous.drug)){ store.del(KEYS[m]); delete sess[m]; }
+      }
+    }
     if(more){                                            // остаёмся в редакторе: чистая форма для следующего рецепта
-      myrxResetProgress(new Set(item.tests));
+      myrxResetProgress(ts);
       myrxSeries = {n: myrxSeries.n + 1, last: item.drug, dirty: true};
       rxDraft = myrxNextDraft(item);
       render();
@@ -2806,9 +2838,8 @@ function myrxSaveDraft(more){
     const n = myrxSeries.n + 1, wasSeries = myrxSeries.dirty;
     myrxSeries = myrxNoSeries();
     if(wasSeries && n > 1 && myrxEditBack !== 'myGroup') myrxNoteSet('Добавлено: ' + myrxRecipes(n) + '.');
-    myrxApplied(was, true, item.tests, myrxEditBack==='myGroup' ? 'myGroup' : undefined);
+    myrxApplied(undefined, true, ts, myrxEditBack==='myGroup' ? 'myGroup' : undefined);
   };
-  const ts = new Set([...item.tests, ...(was ? [...was.tests] : [])]);
   if(ts.size && myrxHasProgress(ts)) askConfirm('Сохранить рецепт?', 'Прогресс тестов, куда входит этот рецепт, будет сброшен' + (more ? '.' : ', а страница обновится.') + ' Список ошибок сохранится.', 'Сохранить', commit);
   else commit();
 }
@@ -2835,6 +2866,17 @@ function myrxSelRefresh(){   // без перерисовки экрана: сп
 }
 function myrxSelEnter(id){ myrxSel = {on:true, ids:new Set(id ? [id] : [])}; render(); }
 function myrxSelLeave(){ myrxSel = {on:false, ids:new Set()}; }
+function myrxRowBody(r, bad){
+  return `<div class="my-row-b">
+        <div class="my-prev">${myrxBlank(r)}</div>
+        ${bad ? `<p class="my-meta is-bad">${esc(bad)}</p>` : `<p class="my-meta is-on">${esc(myrxTestsText(r))}</p>`}
+        <div class="my-acts">
+          <button class="btn btn-secondary" type="button" data-act="myrxEdit" data-id="${esc(r.id)}">Изменить</button>
+          <button class="btn btn-secondary" type="button" data-act="myrxCopy" data-id="${esc(r.id)}">Копировать</button>
+          <button class="btn btn-secondary" type="button" data-act="myrxDel" data-id="${esc(r.id)}">Удалить</button>
+        </div>
+      </div>`;
+}
 function viewMyList(){
   setTop({back:'Меню', title:'Мои рецепты'});
   const list = myrxLoad(), sel = myrxSel.on;
@@ -2859,15 +2901,7 @@ function viewMyList(){
     }
     return `<details class="my-row${bad ? ' is-bad' : ''}" data-rx="${esc(r.id)}"${myrxOpen.has(r.id) ? ' open' : ''}>
       <summary class="my-row-s"><span class="my-row-t"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${bad ? '<span class="my-row-warn" role="img" aria-label="Нужно дополнить">!</span>' : ''}<span class="my-dd-arr" aria-hidden="true">${ICON.chevron}</span></summary>
-      <div class="my-row-b">
-        <div class="my-prev">${myrxBlank(r)}</div>
-        ${bad ? `<p class="my-meta is-bad">${esc(bad)}</p>` : `<p class="my-meta is-on">${esc(myrxTestsText(r))}</p>`}
-        <div class="my-acts">
-          <button class="btn btn-secondary" type="button" data-act="myrxEdit" data-id="${esc(r.id)}">Изменить</button>
-          <button class="btn btn-secondary" type="button" data-act="myrxCopy" data-id="${esc(r.id)}">Копировать</button>
-          <button class="btn btn-secondary" type="button" data-act="myrxDel" data-id="${esc(r.id)}">Удалить</button>
-        </div>
-      </div>
+      ${myrxOpen.has(r.id) ? myrxRowBody(r,bad) : ''}
     </details>`; }).join('') + (sel ? myrxSelBar() + '<div class="my-selpad"></div>' : '');
 }
 // Строка списка раскрылась или свернулась: запоминаем и подгоняем бланк по ширине (в закрытой строке у него нулевая ширина)
@@ -2877,7 +2911,14 @@ document.addEventListener('toggle', e => {
   if(d && d.classList && d.classList.contains('my-dest')){ myrxDestOpen = d.open; return; }
   if(!d || !d.classList || !d.classList.contains('my-row')) return;
   const id = d.dataset.rx;
-  if(d.open){ myrxOpen.add(id); fitRx(); } else myrxOpen.delete(id);
+  if(d.open){
+    myrxOpen.add(id);
+    if(!d.querySelector('.my-row-b')){
+      const r = myrxLoad().find(item => item.id===id);
+      if(r) d.insertAdjacentHTML('beforeend', myrxRowBody(r,myrxProblem(r)));
+    }
+    fitRx();
+  } else myrxOpen.delete(id);
 }, true);
 
 // Пути введения под форму выпуска: пути формы, которых ещё нет в строке, продолжают уже набранное («внутрь, » → «внутрь, в/в»),
@@ -2987,15 +3028,16 @@ function myrxNeedUpdate(){
 // незаконченные прохождения тестов со своими рецептами (в них сдвигаются номера) и перезагружаем страницу
 // Сбрасывает незаконченные прохождения тестов, куда входят (или войдут) свои рецепты
 function myrxResetProgress(targets){
-  dropPending();
+  flushSave();
   for(const t of targets){
     if(t==='exam'){ store.del(KEYS.quiz); store.del(KEYS.write); }
     else if(/^s\d$/.test(t)) semDrop(+t[1]);
     else if(/^b\d$/.test(t)) for(const m of ['study', 'writeBlock', 'groupCards']) clearSaved(m, +t[1]);
-    else if(t.startsWith('g_')) for(const m of ['grpQuiz', 'grpWrite']) clearSaved(m, t.slice(2));
+    else if(t.startsWith('g_')){
+      for(const m of ['grpQuiz', 'grpWrite']) clearSaved(m, t.slice(2));
+      clearSaved('groupCards', t);
+    }
   }
-  // ошибки хранятся по названию: записи удалённых рецептов отбрасываются при следующей загрузке (initMistakes)
-  dropMistakeSessions();
 }
 function myrxApplied(was, now, newTests, stay){
   if(!was && !now){ go(stay || 'myrx'); return; }
@@ -3079,12 +3121,12 @@ function kbBarShow(el){
     kbBar = document.createElement('div');
     kbBar.id = 'kbBar'; kbBar.className = 'kb-bar'; kbBar.setAttribute('role', 'group');
   }
-  const same = kbEl===el, inline = el.id==='f-group';
+  const same = kbEl===el, inline = el.id==='f-group' || !!el.dataset.my;
   kbEl = el;
   if(inline && kbBar.previousElementSibling!==el) el.after(kbBar);
   else if(!inline && kbBar.parentElement!==document.body) document.body.appendChild(kbBar);
   kbBar.classList.toggle('is-inline', inline);
-  kbBar.setAttribute('aria-label', inline ? 'Подсказки по фармакологической группе' : 'Подсказки');
+  kbBar.setAttribute('aria-label', kbKind(el)==='group' ? 'Подсказки по фармакологической группе' : 'Подсказки');
   kbBar.innerHTML = kbButtons(it.list, it.mode);
   if(!same) kbBar.scrollLeft = 0;
   kbBar.hidden = false;
@@ -3591,7 +3633,11 @@ const ACTIONS = {
     myrxFillRender();
   },
   myrxImpBack: () => myrxSheet(myrxImpHtml1()),
-  myrxImpGo: () => myrxImportCommit(),
+  myrxImpGo: () => {
+    const plan = myrxPlanCur;
+    const commit = () => myrxImportCommit(plan);
+    return navigator.locks ? navigator.locks.request(MYRX_KEY, commit) : commit();
+  },
   myrxPasteClip: async () => {
     const ta = $id('myrxText');
     try{ const t = await navigator.clipboard.readText(); if(ta){ ta.value = t; ta.focus(); } }
@@ -3809,7 +3855,8 @@ document.addEventListener('drop', e => {
 // Сохраняем фокус в поле до click, оставляя браузеру обработку касания и прокрутки.
 document.addEventListener('mousedown', e => {
   const checkingWrite = e.target.closest('[data-act="check"]') && document.activeElement?.matches('.wr-field input');
-  if(checkingWrite || e.target.closest('.my-sug-i, .kb-bar')) e.preventDefault();
+  const savingRecipe = kbEl && e.target.closest('[data-act="myrxSave"], [data-act="myrxSaveMore"]');
+  if(checkingWrite || savingRecipe || e.target.closest('.my-sug-i, .kb-bar')) e.preventDefault();
 });
 document.addEventListener('focusout', e => {
   if(e.target && e.target.id==='my-drug') setTimeout(myrxSuggestHide, 120);

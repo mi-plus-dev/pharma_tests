@@ -1,0 +1,154 @@
+"""Browser regression checks for local recipe backups, progress, and offline sign-out."""
+import argparse
+import json
+from playwright.sync_api import expect, sync_playwright
+
+
+def open_app(browser, url):
+    page = browser.new_page(service_workers="block", reduced_motion="reduce")
+    page.errors = []
+    page.on("pageerror", lambda error: page.errors.append(str(error)))
+    page.route("**/profile-config.js", lambda route: route.fulfill(
+        content_type="application/javascript",
+        body="const profileServer={url:location.origin,publishableKey:'sb_publishable_test'};"
+    ))
+    page.add_init_script("localStorage.setItem('pharma_tour_session_v1','1');localStorage.setItem('pharma_tour_myrx_v1','1')")
+    page.goto(url)
+    page.get_by_role("button", name="Продолжить без профиля").click()
+    return page
+
+
+def import_file(page, text):
+    page.get_by_role("button", name="Загрузить рецепты", exact=True).click()
+    page.locator("#myrxFile").set_input_files({
+        "name": "my-recipes.json", "mimeType": "application/json", "buffer": text.encode()
+    })
+    expect(page.get_by_text("Проверьте перед добавлением")).to_be_visible()
+
+
+def backups(browser, url, count):
+    page = open_app(browser, url)
+    page.get_by_role("button", name="Мои рецепты", exact=True).click()
+    text = page.evaluate("""n=>{
+      store.set(MYGRP_KEY,[{id:'one',name:'Первая папка'}]);
+      const rows=Array.from({length:n},(_,i)=>({...myrxBlankDraft(),id:'old'+i,drug:'Учебный '+i,
+        latin:'Exempli',num:'2',dose:'1',abbr:i===n-1,signa:'я'.repeat(i===n-1 ? 600 : 300),group:'а'.repeat(240),route:'внутрь',
+        tests:i===n-1 ? ['g_one'] : []}));
+      myrxStore(rows);
+      const backup=myrxBuildFor(myrxSendRecs(),true);
+      store.del(MYRX_KEY); store.del(MYGRP_KEY);
+      store.set(KEYS.mistakesQuiz,{order:[DB[0][0]], marker:123});
+      return backup;
+    }""", count)
+    if count == 1000:
+        assert len(text.encode()) > 1024**2
+    import_file(page, text)
+    expect(page.locator("[data-act=myrxImpGo]")).to_have_text(f"Добавить {count}")
+    if count == 501:
+        page.evaluate("store.set(MYGRP_KEY,[{id:'other',name:'Другая папка'}])")
+        page.locator("[data-act=myrxImpGo]").click()
+        expect(page.locator("#myrxImpErr")).to_contain_text("Библиотека изменилась")
+        assert page.evaluate("myrxLoad().length") == 0
+        # Simulate quota exhaustion on the second of the two writes and retry.
+        page.evaluate("""() => {window.originalSet=store.set; store.set=function(k,v){
+          return k===MYRX_KEY ? false : originalSet.call(this,k,v);
+        }}""")
+        page.locator("[data-act=myrxImpGo]").click()
+        expect(page.locator("#myrxImpErr")).to_contain_text("Не удалось сохранить")
+        assert page.evaluate("myrxLoad().length") == 0
+        assert page.evaluate("myGrpLoad().map(g=>g.id)") == ["other"]
+        page.evaluate("() => { store.set=originalSet; }")
+    page.locator("[data-act=myrxImpGo]").click()
+    expect(page.locator(".my-res")).to_contain_text(f"Добавлено: {count}")
+    actual = page.evaluate("JSON.parse(myrxBuildFor(myrxSendRecs(),true))")
+    expected = json.loads(text)
+    assert actual["recipes"] == expected["recipes"] and actual["groups"] == expected["groups"]
+    assert page.evaluate("store.get(KEYS.mistakesQuiz).marker") == 123
+    import_file(page, text)
+    expect(page.locator("[data-act=myrxImpGo]")).to_be_disabled()
+    assert page.evaluate("myrxPlanCur.dup") == count
+    page.evaluate("closeSheet()")
+    row = page.locator("details.my-row").first
+    row.locator("summary").click()
+    expect(row.get_by_role("button", name="Изменить")).to_be_visible()
+    if count == 501:
+        # A detached recipe can appear in both favourites and a previous mistakes round.
+        page.evaluate("""() => {
+          store.set(KEYS.favWrite,{order:[myrxLoad()[0].drug]});
+          store.set(KEYS.groupCards,{0:3});
+        }""")
+        row.get_by_role("button", name="Изменить").click()
+        page.locator("#my-signa").fill("Изменённый пример")
+        page.locator('[data-act="myrxSave"]').click()
+        expect(page.get_by_role("heading", name="Мои рецепты")).to_be_visible()
+        assert page.evaluate("myrxLoad()[0].signa") == "Изменённый пример"
+        assert not page.evaluate("store.has(KEYS.favWrite)")
+        assert page.evaluate("store.get(KEYS.mistakesQuiz).marker") == 123
+        assert page.evaluate("store.get(KEYS.groupCards)[0]") == 3
+    assert not page.errors, page.errors
+    page.close()
+
+
+def ownership(browser, url):
+    page = open_app(browser, url)
+    page.route("**/rest/v1/rpc/**", lambda route: route.fulfill(json=[]))
+    page.evaluate("""() => {
+      profileAuth.studyRpc=async()=>[];
+      const session=newSession('quiz'); session.order=DB.slice(0,3); session.state=session.state.slice(0,3);
+      window.sample=session;
+      window.answer=i=>{session.pos=i;session.state[i].checked=true;recordStudyAnswer(session,false,true)};
+      window.switchTo=id=>store.set(profileAuth.sessionKey,{user:{id}});
+      answer(0);switchTo('first');answer(1);switchTo('second');answer(2);
+    }""")
+    for owner in ("", "first", "second"):
+        assert page.evaluate("owner=>studyRecords(owner).length", owner) == 1
+        assert page.evaluate("owner=>studyCompletions(owner).length", owner) == 0
+    assert page.evaluate("""viewSummary(sample,SESSION.quiz,{c:3,w:0,wrong:[]}).includes('в одном профиле')""")
+    page.evaluate("""() => {sample.runId=studyRunId();sample.state=sample.order.map(()=>KIND.choice.blank());
+      answer(0);answer(1);answer(2);answer(2)}""")
+    assert page.evaluate("studyCompletions('second').length") == 1
+    assert page.evaluate("summarizeStudy(studyRecords('second'),studyCompletions('second')).streak") == 1
+    page.close()
+
+
+def offline_logout(browser, url):
+    page = open_app(browser, url)
+    page.route("**/rest/v1/profiles?*", lambda route: route.fulfill(json=[
+        {"id":"demo","name":"Учебный профиль","nick":"demo","avatar":"","bio":""}
+    ]))
+    page.route("**/rest/v1/rpc/**", lambda route: route.abort())
+    page.route("**/auth/v1/logout*", lambda route: route.abort())
+    page.evaluate("""() => {
+      store.set(profileAuth.sessionKey,{user:{id:'demo',email:'demo@example.test'},access_token:'test',
+        token_type:'bearer',refresh_token:'test',expires_at:Math.floor(Date.now()/1000)+3600});
+      store.set('pharma_totals_v2:'+studyNamespace('demo'),{recipes:13,streak:3,mistakes:1});
+      go('profile');
+    }""")
+    expect(page.get_by_role("heading", name="Учебный профиль")).to_be_visible()
+    expect(page.locator("#studyPanel small")).to_contain_text("Последние данные с сервера")
+    expect(page.locator("#studyPanel dd").first).to_have_text("13")
+    page.get_by_role("button", name="Выйти из профиля").click()
+    expect(page.get_by_role("button", name="Войти",exact=True)).to_be_visible()
+    expect(page.get_by_text("Вы вышли на этом устройстве.",exact=False)).to_be_visible()
+    assert page.evaluate("!studyOwner() && profileAuth.current()===null && !profileAuth.rankingIdentity()")
+    page.reload()
+    expect(page.get_by_role("button", name="Войти",exact=True)).to_be_visible()
+    assert not page.errors, page.errors
+    page.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("url")
+    parser.add_argument("--browser", choices=("chromium","webkit"), default="chromium")
+    parser.add_argument("--executable")
+    args = parser.parse_args()
+    with sync_playwright() as pw:
+        browser = getattr(pw,args.browser).launch(executable_path=args.executable)
+        for count in (501,1000):
+            backups(browser,args.url,count)
+            print("PASS backup and repeated import",count,flush=True)
+        ownership(browser,args.url)
+        offline_logout(browser,args.url)
+        print("PASS account switch and offline logout",flush=True)
+        browser.close()

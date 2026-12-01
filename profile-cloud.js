@@ -9,7 +9,6 @@ function createCloudProfileAuth(config){
   }
   try{ sessionStorage.removeItem(sessionKey + ':challenge'); }catch{}
   let account = null, clientPromise = null, status = 'idle', loadError = '', generation = 0;
-  let signingOut = false;
   function fail(error){
     const messages = {
       invalid_credentials:'Проверьте почту и пароль.',
@@ -39,8 +38,8 @@ function createCloudProfileAuth(config){
         persistSession:true, autoRefreshToken:true, detectSessionInUrl:false, flowType:'implicit'
       });
       auth.onAuthStateChange(event=>{
-        if(event==='SIGNED_OUT' && !signingOut){
-          if(account){ generation++; account=null; }
+        if(event==='SIGNED_OUT' && !store.has(sessionKey)){
+          generation++; account=null; status='ready'; loadError='';
           cacheIdentity(null);
           queueMicrotask(()=>window.dispatchEvent(new Event('profile-session-change')));
         }
@@ -128,11 +127,11 @@ function createCloudProfileAuth(config){
     },
     async logout(){
       const auth=await client();
-      signingOut=true;
-      try{
-        data(await auth.signOut({scope:'local'}));
-        generation++; account=null; cacheIdentity(null);
-      }finally{ signingOut=false; }
+      const {error}=await auth.signOut({scope:'local'});
+      if(error){
+        if(store.has(sessionKey)) fail(error);
+        return 'Вы вышли на этом устройстве. Сервер не подтвердил завершение сессии.';
+      }
     }
   };
 }

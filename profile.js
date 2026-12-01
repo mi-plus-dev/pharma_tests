@@ -35,7 +35,7 @@ function viewProfile(){
     if(profileAuth.status==='idle') profileAuth.load();
     return `<header class="page-head"><h1>Профиль</h1></header><section class="profile-panel">${profileAuth.status==='error'
       ? `<p role="alert">${esc(profileAuth.loadError)}</p><button type="button" class="btn btn-primary" data-profile-action="retry">Повторить</button>`
-      : '<p role="status">Загружаем профиль…</p>'}</section>${profileAuth.status==='error' && mode==='profile' ? studyPanel() : ''}`;
+      : '<p role="status">Загружаем профиль…</p>'}</section>${profileAuth.status==='error' && mode==='profile' ? studyPanel() + (studyOwner() ? '<button class="profile-link" type="button" data-profile-action="logout">Выйти из профиля</button>' : '') : ''}`;
   }
   const account = profileAuth.current();
   const form = (title, intro, fields, submit, extra='') => `<header class="page-head"><h1>${title}</h1>${intro ? `<p>${intro}</p>` : ''}</header>
@@ -172,7 +172,16 @@ document.addEventListener('click', async event=>{
         break;
       }
       case 'retry': await profileAuth.load(); break;
-      case 'logout': await profileAuth.logout(); go('profile'); break;
+      case 'logout': {
+        const notice=await profileAuth.logout();
+        go('profile');
+        if(notice){
+          const message=document.createElement('p');
+          message.setAttribute('role','status'); message.textContent=notice;
+          view.querySelector('form')?.before(message);
+        }
+        break;
+      }
     }
   }catch(error){
     const message=view.querySelector('[role="alert"]') || view.appendChild(document.createElement('p'));
