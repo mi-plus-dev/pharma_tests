@@ -752,23 +752,23 @@ const KIND = {
 };
 const kindOf = S => KIND[SESSION[S.mode].kind];
 const readAll = key => objOf(store.get(key));
-function itemsOf(mode, block){
+function itemsOf(mode, block, semester){
   const cfg = SESSION[mode];
   if(cfg.collection) return favoriteItems();
   if(cfg.grp) return myGrpPool(block);
   if(cfg.block) return BLOCKS[block].items;
   if(cfg.dynamic) return mistakeItems();
-  if(cfg.sem) return semItems();
+  if(cfg.sem) return semItems(semester);
   return EXAM_ITEMS;
 }
 // Препараты текущего семестра — для «Зимнего» и «Летнего» зачётов
-function semItems(){
-  const sem = SEMESTERS[semIdx] || SEMESTERS[0];
+function semItems(index = semIdx){
+  const sem = SEMESTERS[index] || SEMESTERS[0];
   // зачёт — препараты его блоков (без своих) плюс свои рецепты, отмеченные для этого семестра
   const set = new Set(sem.names
     ? DB.filter(d => !MY_SET.has(d) && sem.names.includes(d[0]))
     : sem.blocks.flatMap(bi => BLOCKS[bi].items.filter(d => !MY_SET.has(d))));
-  for(const m of MY_ACTIVE) if(m.tests.has('s' + semIdx)) set.add(m.d);
+  for(const m of MY_ACTIVE) if(m.tests.has('s' + index)) set.add(m.d);
   return [...set];
 }
 
@@ -785,23 +785,24 @@ function semDropMode(m, i){
 function semDrop(i){
   for(const m of ['semQuiz','semWrite']) semDropMode(m, i);
 }
-function loadSession(mode, block){
+function loadSession(mode, block, semester, legacyRunId){
   const cfg = SESSION[mode];
-  const sv = objOf(cfg.sem ? semRead(mode)[semIdx] : cfg.block ? readAll(KEYS[mode])[block] : store.get(KEYS[mode]));
+  const index = cfg.sem ? semester ?? semIdx : undefined;
+  const sv = objOf(cfg.sem ? semRead(mode)[index] : cfg.block ? readAll(KEYS[mode])[block] : store.get(KEYS[mode]));
   const n = Array.isArray(sv.order) ? sv.order.length : 0;
   if(!n || !Array.isArray(sv.state) || sv.state.length!==n) return null;
   if(!sv.order.every(x => typeof x==='string' && DB_BY_NAME.has(x))) return null;
   const order = sv.order.map(x => DB_BY_NAME.get(x));
   if(new Set(order).size!==n) return null;
   if(!cfg.dynamic){
-    const items = itemsOf(mode, block);
+    const items = itemsOf(mode, block, index);
     if(n!==items.length) return null;
     const allowed = new Set(items);
     if(order.some(d => !allowed.has(d))) return null;
   }
   const clamp = v => Number.isInteger(v) ? Math.min(Math.max(v, 0), n) : 0;
   const K = KIND[cfg.kind];
-  return {runId:sv.runId || studyRunId(), mode, block, sem: cfg.sem ? semIdx : undefined, order, pos: clamp(cfg.block ? sv.pos : sv.idx), furthest: clamp(sv.furthest),
+  return {runId:sv.runId || legacyRunId || studyRunId(), mode, block, sem: index, order, pos: clamp(cfg.block ? sv.pos : sv.idx), furthest: clamp(sv.furthest),
           state: sv.state.map((st,i) => K.restore(st, order[i]))};
 }
 function newSession(mode, block){
@@ -814,19 +815,15 @@ let saveTimer = 0, pendingSave = null;
 function saveSession(S){
   clearTimeout(saveTimer); pendingSave = null;
   const order = S.order.map(d => d[0]);
-  if(SESSION[S.mode].sem){                       // зачёт по семестру: ключ + номер семестра
-    const all = semRead(S.mode);
-    all[S.sem] = {runId:S.runId, order, idx:S.pos, furthest:S.furthest, state:S.state};
+  const cfg = SESSION[S.mode];
+  const saved = {runId:S.runId, order, furthest:S.furthest, state:S.state, updatedAt:Date.now()};
+  if(cfg.block) saved.pos = S.pos;
+  else saved.idx = S.pos;
+  if(cfg.sem || cfg.block){
+    const all = cfg.sem ? semRead(S.mode) : readAll(KEYS[S.mode]);
+    all[cfg.sem ? S.sem : S.block] = saved;
     store.set(KEYS[S.mode], all);
-    return;
-  }
-  if(SESSION[S.mode].block){
-    const all = readAll(KEYS[S.mode]);
-    all[S.block] = {runId:S.runId, order, pos:S.pos, furthest:S.furthest, state:S.state};
-    store.set(KEYS[S.mode], all);
-  } else {
-    store.set(KEYS[S.mode], {runId:S.runId, order, idx:S.pos, furthest:S.furthest, state:S.state});
-  }
+  }else store.set(KEYS[S.mode], saved);
 }
 // Ввод текста сохраняется с небольшой задержкой, а не на каждую букву
 function saveSoon(S){ pendingSave = S; clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 400); }
@@ -1001,6 +998,62 @@ function restoreView(v = objOf(store.get(KEYS.view))){
 }
 
 /* ========================= Действия ========================= */
+// В старых сохранениях время ответа отсутствует. Их тоже можно продолжить.
+function canResume(S){
+  return !!S && S.pos<S.order.length && !!progressOf(S) && S.state.some(answer=>!answer.checked);
+}
+function resumeCandidate(){
+  const candidates = [];
+  for(const [m,cfg] of Object.entries(SESSION)){
+    const saved = cfg.sem ? semRead(m) : readAll(KEYS[m]);
+    for(const [key,record] of (cfg.block || cfg.sem ? Object.entries(saved) : [['',saved]])){
+      if(!record || !Array.isArray(record.order) || !record.order.length ||
+         (record.pos ?? record.idx ?? 0)>=record.order.length) continue;
+      const semester = cfg.sem ? Number(key) : undefined;
+      const block = cfg.block ? (cfg.grp ? key : Number(key)) : undefined;
+      if((cfg.sem && !SEMESTERS[semester]) || (cfg.block && !cfg.grp && !BLOCKS[block])) continue;
+      if(cfg.grp && !myGrpLoad().some(g=>g.id===block)) continue;
+      candidates.push({mode:m, block, sem:semester, time:Number(record.updatedAt) || 0});
+    }
+  }
+  candidates.sort((a,b)=>b.time-a.time);
+  for(const candidate of candidates){
+    const session = loadSession(candidate.mode,candidate.block,candidate.sem);
+    if(canResume(session)) return session;
+  }
+  return null;
+}
+function offerResume(session){
+  const cfg = SESSION[session.mode];
+  let section = 'Экзамен';
+  if(cfg.sem) section = semName(session.sem);
+  else if(cfg.grp) section = myGrpName(session.block);
+  else if(cfg.block) section = 'Блок '+(session.block+1);
+  else if(cfg.dynamic) section = 'Работа над ошибками';
+  else if(cfg.collection) section = 'Избранные тесты';
+  openSheet(`<h2 class="sheet-title" id="sheetTitle">Продолжить тест?</h2>
+    <p class="sheet-text">${esc(section)} · ${cfg.kind==='write'?'Впиши сам':'Тест'}<br>
+      Вопрос ${session.pos+1} из ${session.order.length}</p>
+    <div class="actions actions-even">
+      <button class="btn btn-secondary" type="button" data-act="close">Позже</button>
+      <button class="btn btn-primary" type="button" data-act="confirm">Продолжить</button>
+    </div>`, {centered:true});
+  onConfirm = ()=>{
+    // Пока окно открыто, в другой вкладке тест могли закончить или сбросить.
+    const current = loadSession(session.mode,session.block,session.sem,session.runId);
+    if(!canResume(current) || current.runId!==session.runId){
+      announce('Этот тест уже завершён или сброшен.');
+      return;
+    }
+    if(cfg.sem){ semIdx=current.sem; semSess=current; }
+    else if(cfg.block){
+      lastBlock[current.mode]=current.block; blockSess=current;
+      if(cfg.grp) curGrp=current.block;
+    }else sess[current.mode]=current;
+    go(current.mode);
+  };
+}
+
 function go(m){ flushSave(); mode = m; render(); }
 
 function openCollection(target, silent){
@@ -1529,15 +1582,16 @@ function setTheme(dark){
   try{ localStorage.setItem('pharma-theme', dark ? 'dark' : 'light'); }catch{}
   const m = document.querySelector('meta[name="theme-color"]'); if(m) m.content = dark ? '#0F131C' : '#FAFBF8';
 }
+const UPDATE_BANNER = `<div class="upd-banner" role="status"><span>Вышла новая версия приложения.</span><button class="btn btn-primary" type="button" data-act="reloadApp">Обновить</button></div>`;
 function viewMenu(){
   setTop({});
   const row = rxRow;
-  const upd = updateReady ? `<div class="upd-banner" role="status"><span>Вышла новая версия приложения.</span><button class="btn btn-primary" type="button" data-act="reloadApp">Обновить</button></div>` : '';
+
   return `
     <header class="rx-head">
       <div class="rx-brand"><h1 class="rx-title"><span class="rx-r">Р</span>ецепты</h1></div>
     </header>
-    ${upd}
+    ${updateReady ? UPDATE_BANNER : ''}
     <div class="rx-rows rx-acc">
       ${row('data-act="howWrite"', 'Как писать рецепты', 'clip')}
       ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'book')}
@@ -4331,10 +4385,25 @@ document.addEventListener('keydown', e => {
 
 
 edgeFallback();
-const savedView = store.get(KEYS.view);
-if(!savedView && !studyOwner()) mode = 'profileWelcome';
-else restoreView(objOf(savedView));
-render();
+function startApp(){
+  const savedView = store.get(KEYS.view);
+  if(!savedView && !studyOwner()) mode = 'profileWelcome';
+  else restoreView(objOf(savedView));
+
+  const navigationType = performance.getEntriesByType?.('navigation')?.[0]?.type ??
+    (performance.navigation?.type===1 ? 'reload' : performance.navigation?.type===2 ? 'back_forward' : 'navigate');
+  let resume = null;
+  if(savedView && navigationType!=='back_forward'){
+    if(mode==='menu') resume = resumeCandidate();
+    else if(navigationType!=='reload' && canResume(cur())){
+      resume = cur();
+      mode = 'menu';
+    }
+  }
+  render();
+  if(resume) offerResume(resume);
+}
+startApp();
 tourAutostart();
 
 /* Работа без интернета: service worker кэширует страницу, данные, иконки и шрифты */
@@ -4345,7 +4414,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
     if(!hadController){ hadController = true; return; }
     if(updateReady) return;   // первая установка — не обновление
     updateReady = true;
-    if(mode==='menu') render();
+    if(mode==='menu') view.querySelector('.rx-head')?.insertAdjacentHTML('afterend',UPDATE_BANNER);
   });
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
