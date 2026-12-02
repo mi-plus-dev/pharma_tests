@@ -4007,7 +4007,8 @@ function swipeConfig(){
     if(!e.isPrimary){ end(false); return; }
     if(e.button!==0 || hasTextSelection()) return;
     const card = e.target.closest('.card[data-swipe]');
-    if(!card || e.target.isContentEditable || e.target.closest('.kb-bar, input, textarea, select')) return;
+    if(!card || e.target.isContentEditable || e.target.closest('.kb-bar, select')) return;
+    if(e.pointerType!=='touch' && e.target.closest('input, textarea')) return;
     // Мышью текст выделяют сразу, пальцем — после удержания.
     if(e.pointerType==='mouse' && !e.target.closest('button') &&
        Array.from(e.target.childNodes).some(node=>node.nodeType===Node.TEXT_NODE && node.textContent.trim())) return;
@@ -4048,13 +4049,16 @@ function swipeConfig(){
     const dir = commit && dx<=-THRESH && cfg.canNext ? 1 : commit && dx>=THRESH && cfg.canPrev ? -1 : 0;
     if(dir){
       const move = dir>0 ? cfg.next : cfg.prev;
-      el.style.pointerEvents = 'none';
-      el.style.transform = `translateX(${dir>0 ? -120 : 120}%) rotate(${dir>0 ? -10 : 10}deg)`;
-      el.style.opacity = '0';
+      const card = el;
+      const input = document.activeElement;
+      if(card.contains(input) && input.matches('input, textarea')) input.blur();
+      card.style.pointerEvents = 'none';
+      card.style.transform = `translateX(${dir>0 ? -120 : 120}%) rotate(${dir>0 ? -10 : 10}deg)`;
+      card.style.opacity = '0';
       const S0 = cur(), pos0 = S0 ? S0.pos : cards.pos, mode0 = mode;
       setTimeout(() => {
         const S1 = cur();
-        if(mode!==mode0 || S1!==S0 || (S1 ? S1.pos : cards.pos)!==pos0) return;   // экран сменился за время анимации
+        if(!card.isConnected || mode!==mode0 || S1!==S0 || (S1 ? S1.pos : cards.pos)!==pos0) return;   // экран сменился за время анимации
         enterDir = dir; move(); enterDir = 0;
       }, 160);
     } else {

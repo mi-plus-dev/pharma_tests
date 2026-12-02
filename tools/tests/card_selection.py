@@ -73,6 +73,23 @@ def verify(page, url, chromium):
     assert name.evaluate("e=>e.value.slice(e.selectionStart,e.selectionEnd)") == "abet"
     drag(page, card, -100)
     assert page.evaluate("cur().pos") == 0
+    name.evaluate("e=>e.setSelectionRange(e.value.length,e.value.length)")
+    drag(page, name, -100, hold=True)
+    assert page.evaluate("cur().pos") == 0
+    expect(name).to_be_focused()
+
+    swipe = native_touch if chromium else drag
+    swipe(page, name, -100)
+    assert page.evaluate("cur().pos") == 1
+    expect(name).not_to_be_focused()
+    expect(name).to_have_value("")
+
+    # A browser can keep the input focused when its keyboard is dismissed.
+    name.fill("Secundi")
+    swipe(page, card.locator(".drug-name"), 100)
+    assert page.evaluate("cur().pos") == 0
+    expect(name).not_to_be_focused()
+    expect(name).to_have_value("Labetaloli")
     page.reload()
     expect(name).to_have_value("Labetaloli")
     assert not errors, errors
@@ -88,5 +105,5 @@ if __name__ == "__main__":
         browser = getattr(pw,args.browser).launch(executable_path=args.executable)
         page = browser.new_page(service_workers="block", viewport={"width":390,"height":820},has_touch=True)
         verify(page,args.url,args.browser=="chromium")
-        print(f"PASS {args.browser}: selection, hold, input handles, forward/back swipes and older startup API")
+        print(f"PASS {args.browser}: selection, hold, input swipes, focus, forward/back navigation and older startup API")
         browser.close()
