@@ -48,7 +48,7 @@ jobs:
           trap 'kill "$server_pid"' EXIT
           url=http://127.0.0.1:8765
           curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null "$url/"
-          for test in card_selection resume_test written_doses library_progress; do
+          for test in card_selection resume_test written_doses library_progress theme_shadows; do
             python "tools/tests/$test.py" "$url/?nocount=1" --browser "$BROWSER"
           done
       - name: Check ranking and service worker update

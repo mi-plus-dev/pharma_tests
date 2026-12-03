@@ -31,8 +31,8 @@ html[data-theme="dark"]{
   --surface:var(--card);
   --inset:#141925;
   --topbar:var(--paper);
-  --shadow:6px 6px 0 var(--hardc);
-  --shadow-sm:4px 4px 0 var(--hardc);
+  --shadow:none;
+  --shadow-sm:none;
 
   --icon:#5BA3DB;   /* цвет иконок на кнопках */
 }
@@ -46,12 +46,12 @@ html[data-theme="dark"] :is(button,[role="button"],a.btn,summary,.my-row,.my-des
   border-color:transparent !important;
 }
 
-html[data-theme="dark"] :is(button,[role="button"],a.btn,summary,.my-tog,.my-drop){
+/* Часть компонентов задаёт тень напрямую, в том числе при наведении. */
+html[data-theme="dark"],
+html[data-theme="dark"] *,
+html[data-theme="dark"] ::before,
+html[data-theme="dark"] ::after{
   box-shadow:none !important;
-}
-/* У групп кнопок тень может задавать сам контейнер. */
-html[data-theme="dark"] :is(.rows,.my-sug,.my-row[open],.my-selbar){
-  box-shadow:none;
 }
 html[data-theme="dark"] .my-file-in:focus-visible+.my-drop{
   outline:2px solid var(--accent);
