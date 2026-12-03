@@ -49,6 +49,10 @@ html[data-theme="dark"] :is(button,[role="button"],a.btn,summary,.my-row,.my-des
 html[data-theme="dark"] :is(button,[role="button"],a.btn,summary,.my-tog,.my-drop){
   box-shadow:none !important;
 }
+/* У групп кнопок тень может задавать сам контейнер. */
+html[data-theme="dark"] :is(.rows,.my-sug,.my-row[open],.my-selbar){
+  box-shadow:none;
+}
 html[data-theme="dark"] .my-file-in:focus-visible+.my-drop{
   outline:2px solid var(--accent);
   outline-offset:2px;
