@@ -1039,7 +1039,7 @@ function offerResume(session){
     <p class="sheet-text">${esc(section)} · ${cfg.kind==='write'?'Впиши сам':'Тест'}<br>
       Вопрос ${session.pos+1} из ${session.order.length}</p>
     <div class="actions actions-even">
-      <button class="btn btn-secondary" type="button" data-act="close">Позже</button>
+      <button class="btn btn-secondary resume-later" type="button" data-act="close">Позже</button>
       <button class="btn btn-primary" type="button" data-act="confirm">Продолжить</button>
       <button class="resume-opt-out" type="button" data-act="skipResumePrompt">Больше не спрашивать</button>
     </div>`, {centered:true});

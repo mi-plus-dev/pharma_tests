@@ -46,6 +46,9 @@ html[data-theme="dark"] :is(button,[role="button"],a.btn,summary,.my-row,.my-des
   border-color:transparent !important;
 }
 
+/* Контур отделяет кнопку «Позже» от фона окна. */
+html[data-theme="dark"] button.resume-later{border-color:var(--edge) !important}
+
 /* Часть компонентов задаёт тень напрямую, в том числе при наведении. */
 html[data-theme="dark"],
 html[data-theme="dark"] *,
