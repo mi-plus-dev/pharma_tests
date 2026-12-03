@@ -633,7 +633,8 @@ const KEYS = {
   favWrite:'pharma_fav_write_v1',
   grpQuiz:'pharma_grp_quiz_v1',
   grpWrite:'pharma_grp_write_v1',
-  view:'pharma_quiz_view_v1'
+  view:'pharma_quiz_view_v1',
+  skipResumePrompt:'pharma_skip_resume_prompt_v1'
 };
 const OLD_BLOCK_KEYS = ['pharma_study_progress_v1','pharma_writeblock_progress_v1','pharma_cards_progress_v1'];
 
@@ -1002,6 +1003,9 @@ function restoreView(v = objOf(store.get(KEYS.view))){
 function canResume(S){
   return !!S && S.pos<S.order.length && !!progressOf(S) && S.state.some(answer=>!answer.checked);
 }
+function resumePromptEnabled(){
+  return store.get(KEYS.skipResumePrompt)!==true;
+}
 function resumeCandidate(){
   const candidates = [];
   for(const [m,cfg] of Object.entries(SESSION)){
@@ -1037,6 +1041,7 @@ function offerResume(session){
     <div class="actions actions-even">
       <button class="btn btn-secondary" type="button" data-act="close">Позже</button>
       <button class="btn btn-primary" type="button" data-act="confirm">Продолжить</button>
+      <button class="resume-opt-out" type="button" data-act="skipResumePrompt">Больше не спрашивать</button>
     </div>`, {centered:true});
   onConfirm = ()=>{
     // Пока окно открыто, в другой вкладке тест могли закончить или сбросить.
@@ -3581,6 +3586,11 @@ const ACTIONS = {
   myrxGrpSave: () => myGrpSave(),
   clearMistakes: () => askClearMistakes(),
   confirm: () => { const fn = onConfirm; closeSheet(); if(fn) fn(); },
+  skipResumePrompt: () => {
+    const saved = store.set(KEYS.skipResumePrompt, true);
+    closeSheet();
+    if(!saved) announce('Не удалось сохранить настройку.');
+  },
   drug: el => openDrug(DB[+el.dataset.d]),
   opt: el => selectOpt(el.dataset.cat, +el.dataset.i),
   check: () => check(),
@@ -4398,10 +4408,15 @@ function startApp(){
     (performance.navigation?.type===1 ? 'reload' : performance.navigation?.type===2 ? 'back_forward' : 'navigate');
   let resume = null;
   if(savedView && navigationType!=='back_forward'){
-    if(mode==='menu') resume = resumeCandidate();
-    else if(navigationType!=='reload' && canResume(cur())){
-      resume = cur();
-      mode = 'menu';
+    const ask = resumePromptEnabled();
+    if(mode==='menu'){
+      if(ask) resume = resumeCandidate();
+    }else if(navigationType!=='reload'){
+      const session = cur();
+      if(canResume(session)){
+        if(ask) resume = session;
+        mode = 'menu';
+      }
     }
   }
   render();
