@@ -1033,8 +1033,16 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 .rank-identity:empty{display:none}
 .rank-identity .profile-avatar{width:28px;height:28px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11px}
 .rank-refresh{display:flex;align-items:center;gap:9px;margin-bottom:16px;padding:10px 12px;border-radius:10px;background:var(--paper-2);color:var(--muted);font-size:13px}
-.rank-refresh::before{content:"";flex:none;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%}
-@media (prefers-reduced-motion:no-preference){.rank-refresh::before{animation:rank-refresh-spin .8s linear infinite}}
+.refresh-toast{
+  position:fixed;z-index:25;top:calc(var(--safe-t) + 10px);
+  right:max(12px,calc((100% - 480px)/2 + 12px),env(safe-area-inset-right,0px));
+  display:flex;align-items:center;gap:8px;width:max-content;max-width:min(50vw,250px);
+  margin:0;padding:9px 12px;border:1px solid var(--line);border-radius:14px;
+  background:var(--card);color:var(--ink);font-size:13px;line-height:1.35;
+  box-shadow:0 3px 12px var(--line);pointer-events:none;
+}
+.refresh-toast::before{content:"";flex:none;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%}
+@media (prefers-reduced-motion:no-preference){.refresh-toast::before{animation:rank-refresh-spin .8s linear infinite}}
 @keyframes rank-refresh-spin{to{transform:rotate(360deg)}}
 .ranking-results[data-rank-cached="true"] .rank-podium .rank-avatar{margin-bottom:12px}
 .ranking-results h2{font:700 18px var(--display);margin:0 0 7px}

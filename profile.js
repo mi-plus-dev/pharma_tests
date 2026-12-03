@@ -72,7 +72,7 @@ function viewProfile(){
   if(!account) return form('Профиль',remote?'Войдите с почтой и паролем. Учиться можно и без профиля.':'Вход по почте в этом браузере. Учиться можно и без профиля.',
     email+password(false),'Войти',profileLink('profileRegister','Создать профиль')) + studyPanel();
   return `<header class="page-head"><h1>Профиль</h1></header>
-    ${remote && profileAuth.status==='loading' ? '<div class="rank-refresh" data-profile-refresh role="status">Проверяем обновления…</div>' : ''}
+    ${remote && profileAuth.status==='loading' ? '<div class="refresh-toast" data-profile-refresh role="status">Проверяем обновления…</div>' : ''}
     ${remote && profileAuth.status==='error' ? '<p role="status" data-profile-refresh>Показан сохранённый профиль. <button class="profile-link" data-profile-action="retry">Повторить</button></p>' : ''}
     <section class="profile-panel"><div class="profile-identity">${profileAvatar(account)}<div><h2>${esc(account.name)}</h2>
     ${account.nick?`<p>@${esc(account.nick)}</p>`:''}<p>${esc(account.email)}</p></div></div>

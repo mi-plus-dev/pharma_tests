@@ -242,8 +242,9 @@ function refreshRankIdentity(){
   const identity=document.querySelector('[data-rank-identity]');
   if(identity) identity.innerHTML=rankIdentity();
 }
-function rankRefresh(container,message){
+function rankRefresh(container,message,checking=false){
   const status=container.querySelector('[data-rank-refresh]');
+  status.classList.toggle('refresh-toast',checking);
   status.hidden=!message;
   status.querySelector('span').textContent=message;
 }
@@ -392,9 +393,11 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
   more.hidden=true;
   status.textContent=initial ? '' : 'Загружаем ещё…';
   if(initial && remote){
-    const waiting=navigator.onLine ? 'Обновляем рейтинг…' : 'Ждём подключения к интернету…';
-    rankRefresh(container,cached ? `Последние сохранённые места. ${waiting}` : waiting);
-    if(!navigator.onLine) return;
+    if(!navigator.onLine){
+      rankRefresh(container,cached ? 'Последние сохранённые места. Ждём подключения к интернету…' : 'Ждём подключения к интернету…');
+      return;
+    }
+    rankRefresh(container,'Обновляем рейтинг…',true);
   }
   try{
     let rows,version=null;
@@ -462,7 +465,7 @@ function viewRanking(){
   return `<header class="page-head"><h1>Рейтинг</h1><p>${profileAuth.remote?'Участники тренажёра':'Участники на этом устройстве'}</p><div class="rank-identity" data-rank-identity>${rankIdentity()}</div></header>
     <div class="rank-tabs" role="group" aria-label="Показатель рейтинга">${Object.entries(STUDY_METRICS).map(([key,m])=>`<button type="button" data-rank-metric="${key}" aria-pressed="${key===metric}">${m.tab}</button>`).join('')}</div>
     <section class="ranking-results" id="rankingResults">
-    <div class="rank-refresh" role="status" data-rank-refresh${profileAuth.remote?'':' hidden'}><span>${profileAuth.remote?'Обновляем рейтинг…':''}</span></div>
+    <div class="rank-refresh refresh-toast" role="status" data-rank-refresh${profileAuth.remote?'':' hidden'}><span>${profileAuth.remote?'Обновляем рейтинг…':''}</span></div>
     <h2>${STUDY_METRICS[metric].label}</h2><p>${STUDY_METRICS[metric].hint}</p>
     <ol class="rank-podium" aria-label="Пьедестал"></ol><ol class="rank-list" start="4" aria-label="Остальные участники"></ol>
     <p role="status" data-rank-status></p><button type="button" class="btn btn-secondary" data-rank-more hidden>Показать ещё</button></section>`;
