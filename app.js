@@ -1611,9 +1611,7 @@ function viewMenu(){
       ${row('data-act="go" data-mode="reference"', 'Справочник', 'search')}
     </div>
     ${footerHtml()}
-    <div class="rx-tourlink rx-fb tour-dim-able"><button type="button" data-act="feedback">Предложения по улучшению</button></div>
-    <div class="rx-tourlink tour-dim-able"><button type="button" data-act="tour">Показать обучение</button></div>
-    <div class="theme-toggle tour-dim-able"><button type="button" data-act="theme">${isDark() ? '☀ Светлая тема' : '☾ Тёмная тема'}</button></div>`;
+    <button class="feedback-link tour-dim-able" type="button" aria-haspopup="dialog" data-act="feedback">Предложения по улучшению</button>`;
 }
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
@@ -3804,12 +3802,9 @@ const ACTIONS = {
     myrxCopyText(myrxPlain(r)).then(() => { el.textContent = 'Готово ✓'; }, () => { el.textContent = 'Не удалось'; });
     setTimeout(() => { if(el.isConnected) el.textContent = old; }, 1600);
   },
-  theme: el => { setTheme(!isDark()); el.textContent = isDark() ? '☀ Светлая тема' : '☾ Тёмная тема'; },
-  tour: el => {                                                // сбрасывает все подсказки: они покажутся при заходе на экраны
+  tour: el => {
     Object.values(TOURS).forEach(T => store.del(T.key)); TOURS_OLD_KEYS.forEach(k => store.del(k));
-    if(!el) return;
-    const t = el.textContent; el.textContent = 'Подсказки покажутся заново';
-    setTimeout(() => { if(el.isConnected) el.textContent = t; }, 2500);
+    el.nextElementSibling.textContent='Подсказки появятся при входе в тест и в «Мои рецепты».';
   },
   resetSection: el => askResetSection(el.dataset.sec)
 };

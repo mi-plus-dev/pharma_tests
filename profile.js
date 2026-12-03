@@ -27,20 +27,37 @@ const profileLink = (route, label) => `<button type="button" class="btn btn-seco
 function profileField(label, name, props, value=''){
   return `<label class="profile-field">${label}<input class="input" name="${name}" ${props} value="${esc(value)}"></label>`;
 }
+function profileThemePicker(){
+  const option=(value,label,icon,checked)=>`<label><input type="radio" name="app-theme" value="${value}" ${checked?'checked':''}>
+    <span>${svgIcon(icon)}${label}</span></label>`;
+  return `<fieldset class="profile-theme"><legend>Тема приложения</legend><div class="theme-options">
+    ${option('light','Светлая','<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',!isDark())}
+    ${option('dark','Тёмная','<path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z"/>',isDark())}
+  </div></fieldset>`;
+}
+function profileTourAction(){
+  return `<div class="profile-tour"><button type="button" data-act="tour">
+    ${svgIcon('<path d="m2 9 10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5"/>')}
+    Показать обучение
+    ${ICON.reset}
+  </button><p role="status"></p></div>`;
+}
 function viewProfile(){
   const remote=profileAuth.remote;
+  const themePicker=mode==='profile' ? profileThemePicker() : '';
+  const tourAction=mode==='profile' ? profileTourAction() : '';
   const welcome=mode==='profileWelcome' || mode==='profileWelcomeLogin';
   const route=mode==='profileWelcome' ? 'profileRegister' : mode==='profileWelcomeLogin' ? 'profile' : mode;
   const account = profileAuth.current();
   if(remote && profileAuth.status==='idle' && (!welcome || studyOwner())) profileAuth.load();
   if(remote && !account && profileAuth.status!=='ready' && (!welcome || studyOwner())){
     setTop({back:'Главная'});
-    return `<header class="page-head"><h1>Профиль</h1></header><section class="profile-panel">${profileAuth.status==='error'
+    return `<header class="page-head"><h1>Профиль</h1></header>${themePicker}<section class="profile-panel">${profileAuth.status==='error'
       ? `<p role="alert">${esc(profileAuth.loadError)}</p><button type="button" class="btn btn-primary" data-profile-action="retry">Повторить</button>`
-      : '<p role="status">Загружаем профиль…</p>'}</section>${profileAuth.status==='error' && mode==='profile' ? studyPanel() + (studyOwner() ? '<button class="profile-link" type="button" data-profile-action="logout">Выйти из профиля</button>' : '') : ''}`;
+      : '<p role="status">Загружаем профиль…</p>'}</section>${profileAuth.status==='error' && mode==='profile' ? studyPanel() + (studyOwner() ? '<button class="profile-link" type="button" data-profile-action="logout">Выйти из профиля</button>' : '') : ''}${tourAction}`;
   }
   const form = (title, intro, fields, submit, extra='') => `<header class="page-head"><h1>${title}</h1>${intro ? `<p>${intro}</p>` : ''}</header>
-    <form class="profile-form" data-profile-form="${route}"${remote && route==='profileEdit' ? ` data-owner="${esc(account.id)}"` : ''} method="post">
+    ${themePicker}<form class="profile-form" data-profile-form="${route}"${remote && route==='profileEdit' ? ` data-owner="${esc(account.id)}"` : ''} method="post">
       ${fields}<p role="alert" class="profile-error" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">${submit}</button>${extra}</form>`;
   const email = profileField('Почта для входа','email','type="email" autocomplete="username" autocapitalize="none" maxlength="254" required');
@@ -70,15 +87,16 @@ function viewProfile(){
   if(welcome) return form('Вход в профиль','Войдите с почтой и паролем.',
     email+password(false),'Войти',profileLink('profileWelcome','Создать профиль') + guest);
   if(!account) return form('Профиль',remote?'Войдите с почтой и паролем. Учиться можно и без профиля.':'Вход по почте в этом браузере. Учиться можно и без профиля.',
-    email+password(false),'Войти',profileLink('profileRegister','Создать профиль')) + studyPanel();
+    email+password(false),'Войти',profileLink('profileRegister','Создать профиль')) + studyPanel() + tourAction;
   return `<header class="page-head"><h1>Профиль</h1></header>
     ${remote && profileAuth.status==='loading' ? '<div class="refresh-toast" data-profile-refresh role="status">Проверяем обновления…</div>' : ''}
     ${remote && profileAuth.status==='error' ? '<p role="status" data-profile-refresh>Показан сохранённый профиль. <button class="profile-link" data-profile-action="retry">Повторить</button></p>' : ''}
-    <section class="profile-panel"><div class="profile-identity">${profileAvatar(account)}<div><h2>${esc(account.name)}</h2>
+    ${themePicker}<section class="profile-panel"><div class="profile-identity">${profileAvatar(account)}<div><h2>${esc(account.name)}</h2>
     ${account.nick?`<p>@${esc(account.nick)}</p>`:''}<p>${esc(account.email)}</p></div></div>
     ${profileBio(account.bio)}
     ${!remote || hasOwn(account,'nick') ? profileLink('profileEdit','Редактировать профиль') : ''}</section>
     ${studyPanel()}
+    ${tourAction}
     <button class="profile-link" type="button" data-profile-action="logout">Выйти из профиля</button>`;
 }
 async function profilePhoto(file){
@@ -102,6 +120,10 @@ function prepareProfilePhoto(file){
 }
 document.addEventListener('change', async event=>{
   const field=event.target;
+  if(field.matches('.profile-theme input')){
+    setTheme(field.value==='dark');
+    return;
+  }
   const form=field.closest('[data-profile-form="profileEdit"]');
   if(!form || field.name!=='photo') return;
   const account=profileAuth.current();

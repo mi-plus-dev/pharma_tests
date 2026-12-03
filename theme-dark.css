@@ -1,6 +1,6 @@
 /* =========================================================
    Тёмная тема. Включается атрибутом data-theme="dark" на <html>
-   (кнопка внизу главного экрана). Светлая тема живёт в style.css
+   (переключатель в профиле). Светлая тема живёт в style.css
    и этим файлом не затрагивается.
    ========================================================= */
 html[data-theme="dark"]{
@@ -61,10 +61,6 @@ html[data-theme="dark"] .my-file-in:focus-visible+.my-drop{
   outline-offset:2px;
 }
 
-/* Ссылка «Показать обучение» и переключатель темы */
-html[data-theme="dark"] .rx-tourlink button{color:#7DB9EC;background:var(--card)}
-html[data-theme="dark"] .rx-tourlink button::before{background:#2F7FC0;color:#fff}
-
 /* Рукописные строки и линейка в «Впиши сам» */
 html[data-theme="dark"] .bl{color:#8DB8F0}
 html[data-theme="dark"] .rx-title{color:var(--ink)}
@@ -75,12 +71,6 @@ html[data-theme="dark"] .my-tabs .tab.is-active{background:#2F7FC0;color:#fff}
 /* Янтарные элементы остаются светлыми — текст на них тёмный */
 html[data-theme="dark"] .my-plan-i.is-cut .my-plan-m{color:#E0A23E}
 html[data-theme="dark"] ::selection{background:#2F7FC0;color:#fff}
-
-/* Кнопка переключения темы */
-.theme-toggle{display:flex;justify-content:center;margin:14px 0 4px}
-.theme-toggle button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:2px solid var(--line);border-radius:99px;background:var(--card);color:var(--green);font-size:13.5px;font-weight:700}
-.theme-toggle button:active{background:var(--inset)}
-html[data-theme="dark"] .theme-toggle button{color:#7DB9EC}
 
 /* «Пропущено вопросов»: тёмная плашка с янтарной рамкой вместо сплошной янтарной заливки, чипсы с препаратами читаются */
 html[data-theme="dark"] .skip-warn{background:var(--inset);border-color:var(--amber);color:var(--ink)}

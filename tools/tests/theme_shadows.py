@@ -1,4 +1,4 @@
-"""Check theme switching on the home screen and nested prescription examples."""
+"""Check theme switching in the profile and nested prescription examples."""
 import argparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -6,9 +6,27 @@ from playwright.sync_api import expect, sync_playwright
 
 def verify(browser, url):
     page = browser.new_page(viewport={"width": 390, "height": 820}, service_workers="block")
+    page.route("**/profile-config.js", lambda route: route.fulfill(
+        content_type="application/javascript", body="const profileServer={url:'',publishableKey:''};"
+    ))
     page.goto(url)
     page.get_by_role("button", name="Продолжить без профиля").click()
-    page.get_by_role("button", name="Тёмная тема").click()
+    feedback = page.get_by_role("button", name="Предложения по улучшению")
+    expect(feedback).to_have_css("text-decoration-line", "underline")
+    feedback.click()
+    expect(page.get_by_role("dialog")).to_contain_text("Предложения по улучшению")
+    page.keyboard.press("Escape")
+    tour = page.get_by_role("button", name="Показать обучение")
+    expect(tour).to_have_count(0)
+    page.get_by_role("button", name="Профиль", exact=True).click()
+    page.get_by_role("radio", name="Тёмная").check()
+    page.reload()
+    expect(page.get_by_role("radio", name="Тёмная")).to_be_checked()
+    page.evaluate("store.set(TOURS.myrx.key,true);store.set(TOURS.session.key,true)")
+    tour.click()
+    expect(page.locator(".profile-tour [role=status]")).to_contain_text("Подсказки появятся")
+    assert page.evaluate("!store.has(TOURS.myrx.key) && !store.has(TOURS.session.key)")
+    page.get_by_role("button", name="Главная", exact=True).click()
     guide = page.get_by_role("button", name="Как писать рецепты")
     guide.hover()
     expect(guide).to_have_css("box-shadow", "none")
@@ -23,7 +41,9 @@ def verify(browser, url):
         .map(el => el.tagName + '.' + el.className)""")
     assert not shadowed, shadowed
     page.get_by_role("button", name="Меню", exact=True).click()
-    page.get_by_role("button", name="Светлая тема").click()
+    page.get_by_role("button", name="Профиль", exact=True).click()
+    page.get_by_role("radio", name="Светлая").check()
+    page.get_by_role("button", name="Главная", exact=True).click()
     guide.click()
     expect(first_step).not_to_have_css("box-shadow", "none")
     expect(example).not_to_have_css("box-shadow", "none")
