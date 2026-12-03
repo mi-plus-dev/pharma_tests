@@ -6,8 +6,9 @@ const LEGACY_PROFILE_ROUTES = new Set(['profileConfirm','profileForgot','profile
 
 function resolveProfileRoute(route){
   if(LEGACY_PROFILE_ROUTES.has(route)) route = 'profile';
-  if(!hasOwn(PROFILE_PARENT, route) || (profileAuth.remote && profileAuth.status!=='ready')) return route;
-  if(profileAuth.current()) return route === 'profileEdit' ? route : 'profile';
+  if(!hasOwn(PROFILE_PARENT, route) || (profileAuth.remote && profileAuth.status!=='ready' && !profileAuth.current())) return route;
+  const account=profileAuth.current();
+  if(account) return route==='profileEdit' && (!profileAuth.remote || hasOwn(account,'nick')) ? route : 'profile';
   return route === 'profileEdit' ? 'profile' : route;
 }
 
@@ -30,16 +31,16 @@ function viewProfile(){
   const remote=profileAuth.remote;
   const welcome=mode==='profileWelcome' || mode==='profileWelcomeLogin';
   const route=mode==='profileWelcome' ? 'profileRegister' : mode==='profileWelcomeLogin' ? 'profile' : mode;
-  if(remote && profileAuth.status!=='ready' && (!welcome || studyOwner())){
+  const account = profileAuth.current();
+  if(remote && profileAuth.status==='idle' && (!welcome || studyOwner())) profileAuth.load();
+  if(remote && !account && profileAuth.status!=='ready' && (!welcome || studyOwner())){
     setTop({back:'Главная'});
-    if(profileAuth.status==='idle') profileAuth.load();
     return `<header class="page-head"><h1>Профиль</h1></header><section class="profile-panel">${profileAuth.status==='error'
       ? `<p role="alert">${esc(profileAuth.loadError)}</p><button type="button" class="btn btn-primary" data-profile-action="retry">Повторить</button>`
       : '<p role="status">Загружаем профиль…</p>'}</section>${profileAuth.status==='error' && mode==='profile' ? studyPanel() + (studyOwner() ? '<button class="profile-link" type="button" data-profile-action="logout">Выйти из профиля</button>' : '') : ''}`;
   }
-  const account = profileAuth.current();
   const form = (title, intro, fields, submit, extra='') => `<header class="page-head"><h1>${title}</h1>${intro ? `<p>${intro}</p>` : ''}</header>
-    <form class="profile-form" data-profile-form="${route}" method="post">
+    <form class="profile-form" data-profile-form="${route}"${remote && route==='profileEdit' ? ` data-owner="${esc(account.id)}"` : ''} method="post">
       ${fields}<p role="alert" class="profile-error" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">${submit}</button>${extra}</form>`;
   const email = profileField('Почта для входа','email','type="email" autocomplete="username" autocapitalize="none" maxlength="254" required');
@@ -71,10 +72,12 @@ function viewProfile(){
   if(!account) return form('Профиль',remote?'Войдите с почтой и паролем. Учиться можно и без профиля.':'Вход по почте в этом браузере. Учиться можно и без профиля.',
     email+password(false),'Войти',profileLink('profileRegister','Создать профиль')) + studyPanel();
   return `<header class="page-head"><h1>Профиль</h1></header>
+    ${remote && profileAuth.status==='loading' ? '<div class="rank-refresh" data-profile-refresh role="status">Проверяем обновления…</div>' : ''}
+    ${remote && profileAuth.status==='error' ? '<p role="status" data-profile-refresh>Показан сохранённый профиль. <button class="profile-link" data-profile-action="retry">Повторить</button></p>' : ''}
     <section class="profile-panel"><div class="profile-identity">${profileAvatar(account)}<div><h2>${esc(account.name)}</h2>
     ${account.nick?`<p>@${esc(account.nick)}</p>`:''}<p>${esc(account.email)}</p></div></div>
     ${profileBio(account.bio)}
-    ${profileLink('profileEdit','Редактировать профиль')}</section>
+    ${!remote || hasOwn(account,'nick') ? profileLink('profileEdit','Редактировать профиль') : ''}</section>
     ${studyPanel()}
     <button class="profile-link" type="button" data-profile-action="logout">Выйти из профиля</button>`;
 }
@@ -174,7 +177,7 @@ document.addEventListener('click', async event=>{
       case 'retry': await profileAuth.load(); break;
       case 'logout': {
         const notice=await profileAuth.logout();
-        go('profile');
+        if(mode!=='profile' || !view.querySelector('[data-profile-form="profile"]')) go('profile');
         if(notice){
           const message=document.createElement('p');
           message.setAttribute('role','status'); message.textContent=notice;
@@ -188,7 +191,13 @@ document.addEventListener('click', async event=>{
     message.setAttribute('role','alert'); message.textContent=error.message; message.hidden=false;
   }finally{ button.disabled=false; }
 });
-addEventListener('profile-session-change', ()=>{
+addEventListener('profile-session-change', event=>{
+  if(event.detail?.unchanged && mode==='profile' && view.querySelector('.profile-identity')){
+    view.querySelector('[data-profile-refresh]')?.remove();
+    return;
+  }
+  const editing=view.querySelector('[data-profile-form="profileEdit"]');
+  if(editing && profileAuth.remote && editing.dataset.owner===studyOwner()) return;
   if(hasOwn(PROFILE_PARENT,mode)) render();
 });
 addEventListener('storage', event=>{

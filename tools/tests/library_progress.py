@@ -136,9 +136,15 @@ def sync_backlog(browser, url):
 
 def offline_logout(browser, url):
     page = open_app(browser, url)
-    page.route("**/rest/v1/profiles?*", lambda route: route.fulfill(json=[
-        {"id":"demo","name":"Учебный профиль","nick":"demo","avatar":"","bio":""}
-    ]))
+    profile = {"id":"demo","name":"Учебный профиль","nick":"demo","avatar":"","bio":"","profile_version":"1"}
+    requests = []
+
+    def serve_profile(route):
+        check = "select=profile_version:xmin" in route.request.url
+        requests.append("version" if check else "full")
+        route.fulfill(json=[{"profile_version":profile["profile_version"]} if check else profile])
+
+    page.route("**/rest/v1/profiles?*", serve_profile)
     page.route("**/rest/v1/rpc/**", lambda route: route.abort())
     page.route("**/auth/v1/logout*", lambda route: route.abort())
     page.evaluate("""() => {
@@ -150,6 +156,20 @@ def offline_logout(browser, url):
     expect(page.get_by_role("heading", name="Учебный профиль")).to_be_visible()
     expect(page.locator("#studyPanel small")).to_contain_text("Последние данные с сервера")
     expect(page.locator("#studyPanel dd").first).to_have_text("13")
+    requests.clear()
+    page.reload()
+    expect(page.get_by_role("heading", name="Учебный профиль")).to_be_visible()
+    page.wait_for_function("profileAuth.status === 'ready'")
+    assert requests == ["version"], requests
+    profile.update(name="Новое имя",profile_version="2")
+    requests.clear()
+    page.reload()
+    expect(page.get_by_role("heading", name="Новое имя")).to_be_visible()
+    assert requests == ["version","full"], requests
+    page.route("**/rest/v1/profiles?*", lambda route: route.abort())
+    page.reload()
+    expect(page.get_by_role("heading", name="Новое имя")).to_be_visible()
+    expect(page.get_by_text("Показан сохранённый профиль.",exact=False)).to_be_visible()
     page.get_by_role("button", name="Выйти из профиля").click()
     expect(page.get_by_role("button", name="Войти",exact=True)).to_be_visible()
     expect(page.get_by_text("Вы вышли на этом устройстве.",exact=False)).to_be_visible()

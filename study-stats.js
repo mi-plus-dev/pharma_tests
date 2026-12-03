@@ -13,8 +13,7 @@ function studyRunId(){
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
 function studyOwner(){
-  const account=profileAuth.current();
-  if(!profileAuth.remote) return account?.email || '';
+  if(!profileAuth.remote) return profileAuth.current()?.email || '';
   // В офлайне профиль мог ещё не загрузиться. Сервер повторно проверит владельца при отправке.
   return store.get(profileAuth.sessionKey)?.user?.id || '';
 }
@@ -179,14 +178,36 @@ const rankCacheUpdates=new Map();
 function rankCacheKey(metric){
   return new URL('./ranking-cache/'+encodeURIComponent(profileServer.url)+'/'+metric,location.href).href;
 }
-async function readRankCache(metric){
+// IndexedDB сохраняет фотографии отдельно от localStorage с учебным прогрессом.
+let rankDatabase;
+function openRankDatabase(){
+  if(!rankDatabase) rankDatabase=new Promise((resolve,reject)=>{
+    const open=indexedDB.open('pharma-ranking',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('snapshots');
+    open.onsuccess=()=>resolve(open.result);
+    open.onerror=()=>reject(open.error);
+  }).catch(error=>{ rankDatabase=null; throw error; });
+  return rankDatabase;
+}
+async function rankSnapshot(metric){
+  try{
+    const db=await openRankDatabase();
+    const snapshot=await new Promise((resolve,reject)=>{
+      const read=db.transaction('snapshots').objectStore('snapshots').get(rankCacheKey(metric));
+      read.onsuccess=()=>resolve(read.result);
+      read.onerror=()=>reject(read.error);
+    });
+    if(Array.isArray(snapshot?.places)) return snapshot;
+  }catch{ /* На старых устройствах используем сохранённые места из Cache Storage. */ }
   try{
     const cache=await caches.open(rankCacheName);
-    const places=await (await cache.match(rankCacheKey(metric)))?.json();
-    return Array.isArray(places) ? places : [];
-  }catch{ return []; }
+    const snapshot=await (await cache.match(rankCacheKey(metric)))?.json();
+    if(Array.isArray(snapshot)) return {places:snapshot};
+    if(Array.isArray(snapshot?.places)) return snapshot;
+  }catch{ /* Кэш может быть недоступен. */ }
+  return {places:[]};
 }
-async function saveRankCache(metric,readers){
+async function saveRankCache(metric,readers,version){
   const update=Symbol();
   rankCacheUpdates.set(metric,update);
   try{
@@ -197,8 +218,20 @@ async function saveRankCache(metric,readers){
       const group=await Promise.all(readers.slice(i,i+3).map(read=>read()));
       group.forEach((avatar,j)=>places.push({place:i+j+1,avatar:avatar || ''}));
     }
-    const cache=await caches.open(rankCacheName);
-    if(rankCacheUpdates.get(metric)===update) await cache.put(rankCacheKey(metric),new Response(JSON.stringify(places)));
+    const snapshot={places,version};
+    try{
+      const db=await openRankDatabase();
+      if(rankCacheUpdates.get(metric)!==update) return;
+      const tx=db.transaction('snapshots','readwrite');
+      tx.objectStore('snapshots').put(snapshot,rankCacheKey(metric));
+      await new Promise((resolve,reject)=>{
+        tx.oncomplete=resolve;
+        tx.onabort=()=>reject(tx.error);
+      });
+    }catch{
+      const cache=await caches.open(rankCacheName);
+      if(rankCacheUpdates.get(metric)===update) await cache.put(rankCacheKey(metric),new Response(JSON.stringify(snapshot)));
+    }
   }catch{ /* Последний сохранённый рейтинг доступен при сбое сети или хранилища. */ }
 }
 function rankIdentity(){
@@ -227,8 +260,6 @@ const rankPhotos=new Map();
 const rankPhotoLifetime=60_000;
 let supportsRankPhotos=true;
 function cachedRankPhoto(id){
-  const own=profileAuth.current();
-  if(own?.id===id) return own.avatar || '';
   const entry=rankPhotos.get(id);
   if(entry && entry.until>Date.now()) return entry.avatar;
   rankPhotos.delete(id);
@@ -329,13 +360,24 @@ function insertRankMember(container,row,place,metric,batch){
   target.insertAdjacentHTML('beforeend',rankMember(row,place,metric));
   if(!row.cached) return bindRankMember(target.lastElementChild,row,metric,batch);
 }
+const rankPages=new Map();
+let rankVersionAvailable=true;
 async function startRanking(container,metric){
   rankAvatarObserver?.disconnect();
   if(profileAuth.remote){
-    const places=await readRankCache(metric);
+    const snapshot=await rankSnapshot(metric);
+    const {places}=snapshot;
     if(!container.isConnected) return;
-    for(const {place,avatar} of places){
-      insertRankMember(container,{avatar,cached:true},place,metric);
+    container.rankSnapshot=snapshot;
+    const previous=rankPages.get(metric);
+    if(previous && previous.owner===studyOwner() && navigator.onLine){
+      const photos=new Map();
+      if(previous.version===snapshot.version){
+        places.forEach(({place,avatar})=>photos.set(previous.rows[place-1]?.member_id,avatar));
+      }
+      previous.rows.slice(0,20).forEach((row,i)=>insertRankMember(container,row,i+1,metric,photos));
+    }else{
+      for(const {place,avatar} of places) insertRankMember(container,{avatar,cached:true},place,metric);
     }
     container.dataset.rankCached=places.length ? 'true' : 'false';
     if(studyOwner() && !profileAuth.rankingIdentity() && profileAuth.status==='idle' && navigator.onLine){
@@ -355,11 +397,24 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
     if(!navigator.onLine) return;
   }
   try{
-    let rows;
+    let rows,version=null;
+    const owner=studyOwner();
     if(remote){
       await syncStudy(studyOwner()).catch(()=>{});
-      const args={metric,start_at:offset};
-      rows=await profileAuth.studyRpc('study_leaderboard_members',args) ?? await profileAuth.studyRpc('study_leaderboard',args);
+      if(initial && rankVersionAvailable){
+        version=await profileAuth.studyRpc('study_ranking_version',{metric});
+        if(version===null) rankVersionAvailable=false;
+      }
+      if(!container.isConnected || owner!==studyOwner()) return;
+      const previous=rankPages.get(metric);
+      if(version && previous?.version===version && previous.owner===owner){
+        rows=previous.rows;
+      }else{
+        const args={metric,start_at:offset};
+        rows=await profileAuth.studyRpc('study_leaderboard_members',args) ?? await profileAuth.studyRpc('study_leaderboard',args);
+        if(!container.isConnected || owner!==studyOwner()) return;
+        if(initial) rankPages.set(metric,{owner,rows,version});
+      }
     }else rows=localLeaders(metric).slice(offset,offset+21);
     if(!container.isConnected) return;
     if(initial){
@@ -369,9 +424,17 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
       rankRefresh(container,'');
     }
     const page=rows.slice(0,20);
+    const snapshot=container.rankSnapshot;
+    if(initial && version){
+      for(const [i,row] of page.slice(0,rankCacheLimit).entries()){
+        if(!row.member_id) continue;
+        if(snapshot?.version===version && snapshot.places[i]) rememberRankPhoto(row.member_id,snapshot.places[i].avatar);
+        else rankPhotos.delete(row.member_id);
+      }
+    }
     const batch=initial && remote ? loadRankPhotos(page.slice(0,rankCacheLimit)) : null;
     const readers=page.map((row,i)=>insertRankMember(container,row,offset+i+1,metric,i<rankCacheLimit ? batch : null));
-    if(initial && remote) saveRankCache(metric,readers.slice(0,rankCacheLimit));
+    if(initial && remote && (!version || snapshot?.version!==version)) saveRankCache(metric,readers.slice(0,rankCacheLimit),version);
     status.textContent=rows.length || offset ? '' : 'Пока нет результатов по этому показателю.';
     more.hidden=rows.length<=20;
     more.dataset.offset=String(offset+20);
@@ -424,6 +487,7 @@ window.addEventListener('offline',()=>{
   }
 });
 window.addEventListener('online',()=>{
+  if(mode==='profile' && profileAuth.remote) profileAuth.load();
   if(mode==='ranking' || mode==='profile') render();
   else if(profileAuth.remote) syncStudy(studyOwner()).catch(()=>{});
 });

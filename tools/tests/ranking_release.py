@@ -35,6 +35,12 @@ def ranking(browser, url, legacy):
         name = route.request.url.rsplit("/", 1)[1]
         args = route.request.post_data_json
         calls.append(name)
+        if name == "study_ranking_version":
+            if legacy:
+                return route.fulfill(status=404, json={"code": "PGRST202"})
+            if unavailable:
+                return route.fulfill(status=503, json={})
+            return route.fulfill(json=f"{args['metric']}-{size}")
         if name == "study_leaderboard_members":
             if unavailable:
                 return route.fulfill(status=503, json={})
@@ -54,20 +60,22 @@ def ranking(browser, url, legacy):
     page.get_by_role("button", name="Продолжить без профиля").click()
     page.get_by_role("button", name="Рейтинг", exact=True).click()
     deadline = time.monotonic() + 8
-    while len(page.evaluate("readRankCache('recipes')")) != size:
+    while len(page.evaluate("async()=> (await rankSnapshot('recipes')).places")) != size:
         assert time.monotonic() < deadline, calls
         page.wait_for_timeout(50)
     expect(page.locator(".place-1 img")).to_have_count(1)
     assert calls.count("study_member_avatars") == 1
     assert calls.count("study_member_profile") == (10 if legacy else 0), (legacy, calls)
-    saved = page.evaluate("readRankCache('recipes')")
+    saved = page.evaluate("async()=> (await rankSnapshot('recipes')).places")
     assert saved == [{"place": i+1, "avatar": photo if i == 0 else ""} for i in range(size)]
     before = len(calls)
     size = 2
     page.get_by_role("button", name="Серия", exact=True).click()
     expect(page.locator(".podium-member")).to_have_count(2)
     expect(page.locator(".place-1 img")).to_have_count(1)
-    assert calls[before:] == ["study_leaderboard_members"]
+    expected = ["study_leaderboard_members"] if legacy else [
+        "study_ranking_version", "study_leaderboard_members", "study_member_avatars"]
+    assert calls[before:] == expected, calls[before:]
     size = 1
     page.get_by_role("button", name="Ошибки", exact=True).click()
     expect(page.locator(".rank-link")).to_be_visible()
@@ -81,11 +89,25 @@ def ranking(browser, url, legacy):
     expect(page.get_by_role("dialog")).to_contain_text("Обо мне в тесте")
     page.keyboard.press("Escape")
     expect(opener).to_be_focused()
+    if not legacy:
+        size = 10
+        before = len(calls)
+        page.get_by_role("button", name="Рецепты", exact=True).click()
+        expect(page.locator("[data-rank-refresh]")).to_be_hidden()
+        assert calls[before:] == ["study_ranking_version"], calls[before:]
+        size = 2
+        page.get_by_role("button", name="Серия", exact=True).click()
+        expect(page.locator("[data-rank-refresh]")).to_be_hidden()
     unavailable = True
     page.get_by_role("button", name="Рецепты", exact=True).click()
     expect(page.locator("[data-rank-refresh]")).to_contain_text("Ждём ответа сервера")
     expect(page.locator(".rank-avatar")).to_have_count(10)
-    expect(page.locator(".rank-name, .rank-score, .rank-open")).to_have_count(0)
+    expect(page.locator(".rank-name")).to_have_count(10)
+    if not legacy:
+        page.reload()
+        expect(page.locator("[data-rank-refresh]")).to_contain_text("Ждём ответа сервера")
+        expect(page.locator(".rank-avatar")).to_have_count(10)
+        expect(page.locator(".rank-name, .rank-score, .rank-open")).to_have_count(0)
     page.close()
 
 

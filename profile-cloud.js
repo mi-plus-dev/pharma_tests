@@ -4,11 +4,15 @@ function createCloudProfileAuth(config){
   const sessionKey = 'pharma_cloud_v1:' + url;
   const identityKey = sessionKey + ':ranking-identity';
   function cacheIdentity(profile){
-    if(profile) store.set(identityKey,{id:profile.id,name:profile.name,avatar:profile.avatar});
+    if(profile){
+      const {id,name,nick,avatar,bio,profile_version}=profile;
+      if(!store.set(identityKey,{id,name,nick,avatar,bio,profile_version})) store.del(identityKey);
+    }
     else store.del(identityKey);
   }
   try{ sessionStorage.removeItem(sessionKey + ':challenge'); }catch{}
   let account = null, clientPromise = null, status = 'idle', loadError = '', generation = 0;
+  let supportsProfileVersion=true, signingOut=false;
   function fail(error){
     const messages = {
       invalid_credentials:'Проверьте почту и пароль.',
@@ -41,7 +45,7 @@ function createCloudProfileAuth(config){
         if(event==='SIGNED_OUT' && !store.has(sessionKey)){
           generation++; account=null; status='ready'; loadError='';
           cacheIdentity(null);
-          queueMicrotask(()=>window.dispatchEvent(new Event('profile-session-change')));
+          if(!signingOut) queueMicrotask(()=>window.dispatchEvent(new Event('profile-session-change')));
         }
       });
       return auth;
@@ -58,39 +62,61 @@ function createCloudProfileAuth(config){
     }catch{ throw new Error('Нет связи с сервером. Проверьте интернет и повторите попытку.'); }
     if(!response.ok){
       const details=await response.json().catch(()=>({}));
-      if(details.code==='PGRST202' && ['/rest/v1/rpc/study_leaderboard_members','/rest/v1/rpc/study_member_avatars','/rest/v1/rpc/submit_study_completions'].includes(path)) return null;
+      if(method==='GET' && path.includes('profile_version:xmin') && ['42703','PGRST204','42501'].includes(details.code)){
+        supportsProfileVersion=false;
+        return request(path.split('&select=')[0],method,token);
+      }
+      if(details.code==='PGRST202' && ['/rest/v1/rpc/study_ranking_version','/rest/v1/rpc/study_leaderboard_members','/rest/v1/rpc/study_member_avatars','/rest/v1/rpc/submit_study_completions'].includes(path)) return null;
       fail({...details,status:response.status});
     }
     return response.status===204 ? null : response.json();
   }
-  async function readProfile(session, values){
-    const id = session.user.id;
-    const rows = await request('/rest/v1/profiles?id=eq.'+encodeURIComponent(id),
-      values ? 'PATCH':'GET', session.access_token,values);
-    if(rows.length!==1) throw new Error('Профиль не найден. Проверьте настройку базы данных.');
+  function currentAccount(){
+    const user=store.get(sessionKey)?.user;
+    if(!user?.id) return null;
+    if(account?.id!==user.id){
+      const cached=store.get(identityKey);
+      account=cached?.id===user.id && typeof cached.name==='string' ? cached : null;
+    }
+    return account ? {...account,email:user.email} : null;
+  }
+  async function readProfile(session, values, cached){
+    const path='/rest/v1/profiles?id=eq.'+encodeURIComponent(session.user.id);
+    // xmin меняется при обновлении строки, в том числе из другой вкладки или Studio.
+    if(supportsProfileVersion && cached?.profile_version){
+      const versions=await request(path+'&select=profile_version:xmin','GET',session.access_token);
+      if(!versions.length) return null;
+      if(!supportsProfileVersion) return {...versions[0],email:session.user.email};
+      if(versions[0].profile_version===cached.profile_version) return cached;
+    }
+    const rows=await request(values || !supportsProfileVersion ? path : path+'&select=*,profile_version:xmin',
+      values ? 'PATCH':'GET',session.access_token,values);
+    if(rows.length!==1) return null;
     return {...rows[0],email:session.user.email};
   }
   async function setAccount(session, current=++generation){
-    try{
-      const next = session ? await readProfile(session) : null;
-      if(current===generation){ account=next; status='ready'; cacheIdentity(next); }
-    }catch(error){
-      if(current!==generation) return;
-      account=null; status='error'; loadError=error.message;
-      window.dispatchEvent(new Event('profile-session-change'));
-    }
+    const cached=currentAccount();
+    const next=session ? await readProfile(session,undefined,cached?.id===session.user.id ? cached : null) : null;
+    if(current!==generation) return;
+    if(session && store.get(sessionKey)?.user?.id!==session.user.id) return;
+    account=next; status='ready'; loadError='';
+    if(!next || next!==cached) cacheIdentity(next);
+    if(session && !next) throw new Error('Профиль не найден. Проверьте настройку базы данных.');
+    return !!next && next===cached;
   }
   async function load(){
     if(status==='loading') return;
     const current=++generation;
+    let unchanged=false;
     status='loading'; loadError='';
     try{
+      if(!navigator.onLine && currentAccount()) throw new Error('Нет связи с сервером.');
       const auth=await client();
-      await setAccount(data(await auth.getSession()).session,current);
+      unchanged=await setAccount(data(await auth.getSession()).session,current);
     }catch(error){
       if(current===generation){ status='error'; loadError=error.message; }
     }
-    if(current===generation) window.dispatchEvent(new Event('profile-session-change'));
+    if(current===generation) window.dispatchEvent(new CustomEvent('profile-session-change',{detail:{unchanged}}));
   }
   return {
     remote:true, sessionKey, load,
@@ -106,7 +132,7 @@ function createCloudProfileAuth(config){
       return request('/rest/v1/rpc/'+name,'POST',session?.access_token,args);
     },
     get status(){ return status; }, get loadError(){ return loadError; },
-    current:()=>account,
+    current:currentAccount,
     invalidate(){ generation++; account=null; status='idle'; },
     async login(email,password){
       const auth=await client();
@@ -121,17 +147,23 @@ function createCloudProfileAuth(config){
     async update(owner,values){
       const auth=await client(), session=data(await auth.getSession()).session;
       if(!session || session.user.id!==owner.id) throw new Error('Войдите в профиль ещё раз.');
-      const current=++generation;
       const next=await readProfile(session,values);
-      if(current===generation){ account=next; cacheIdentity(next); }
+      if(!next) throw new Error('Не удалось сохранить профиль.');
+      if(store.get(sessionKey)?.user?.id===owner.id){
+        generation++;
+        account=next; status='ready'; loadError=''; cacheIdentity(next);
+      }
     },
     async logout(){
       const auth=await client();
-      const {error}=await auth.signOut({scope:'local'});
-      if(error){
-        if(store.has(sessionKey)) fail(error);
-        return 'Вы вышли на этом устройстве. Сервер не подтвердил завершение сессии.';
-      }
+      signingOut=true;
+      try{
+        const {error}=await auth.signOut({scope:'local'});
+        if(error){
+          if(store.has(sessionKey)) fail(error);
+          return 'Вы вышли на этом устройстве. Сервер не подтвердил завершение сессии.';
+        }
+      }finally{ signingOut=false; }
     }
   };
 }

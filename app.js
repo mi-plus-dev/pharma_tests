@@ -1059,7 +1059,12 @@ function offerResume(session){
   };
 }
 
-function go(m){ flushSave(); mode = m; render(); }
+function go(m){
+  flushSave();
+  if(m==='profile' && profileAuth.remote && studyOwner()) profileAuth.load();
+  mode = m;
+  render();
+}
 
 function openCollection(target, silent){
   if(itemsOf(target).length){
