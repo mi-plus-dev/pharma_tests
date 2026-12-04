@@ -1948,7 +1948,7 @@ function viewCards(){
     ${hide ? '' : tag}
     ${drugHead(d, {masked:hide})}
     ${hide ? `<details class="card-spoiler">
-      <summary><span class="spoiler-show">Показать сведения</span><span class="spoiler-hide">Скрыть сведения</span></summary>
+      <summary><span class="spoiler-show sr-only">Показать сведения</span><span class="spoiler-hide">Скрыть сведения</span></summary>
       ${tag}<div class="drug-latin" lang="la">${esc(d[4])}</div>${info}
     </details>` : info}
     <p class="swipe-hint">Смахните карточку, чтобы перейти к соседней</p>
