@@ -1,7 +1,7 @@
 // Одна запись на проверенный вопрос. Повторная синхронизация сохраняет тот же ключ.
 const STUDY_METRICS = {
   recipes:{label:'Верно написано рецептов',tab:'Рецепты',hint:'Полностью верные ответы в режиме «Впиши сам».'},
-  streak:{label:'Лучшая серия без ошибок',tab:'Серия',hint:'Дни подряд, в каждый из которых полностью пройден встроенный тест и не было ошибок.'},
+  streak:{label:'Лучшая серия без ошибок',tab:'Серия',hint:'Максимум верных ответов подряд в учебных заданиях. Ошибка прерывает серию.'},
   mistakes:{label:'Ошибочные ответы',tab:'Ошибки',hint:'Выше участники с меньшим числом ошибок. При равенстве учитывается число проверенных ответов.'}
 };
 const studyPrefix='pharma_answers_v1:';
@@ -29,27 +29,8 @@ function studyRecords(owner){
     const value=store.get(key);
     const [run_id,position]=key.slice(prefix.length).split('/');
     if(!Array.isArray(value) || position==='complete') return null;
-    return {key,run_id,question:Number(position),study_day:value[0],written:!!(value[1]&1),correct:!!(value[1]&2),sent:!!(value[1]&4)};
+    return {key,run_id,question:Number(position),study_day:value[0],written:!!(value[1]&1),correct:!!(value[1]&2),sent:!!(value[1]&4),timeSent:!!(value[1]&8),answered_at_ms:value[2] ?? null};
   }).filter(Boolean);
-}
-function studyCompletions(owner){
-  const prefix=studyNamespace(owner);
-  return studyKeys(prefix).filter(key=>key.endsWith('/complete')).flatMap(key=>{
-    const value=store.get(key);
-    return Array.isArray(value) ? [{key,run_id:key.slice(prefix.length,-'/complete'.length),
-      study_day:value[0],questions:value[1],sent:!!value[2]}] : [];
-  });
-}
-// Для серии все встроенные вопросы этого круга должны принадлежать одному участнику.
-function studyRunCoverage(session, owner){
-  const prefix=studyNamespace(owner)+session.runId+'/';
-  let questions=0, answered=0;
-  session.order.forEach((drug, index)=>{
-    if(MY_SET.has(drug)) return;
-    questions++;
-    if(store.has(prefix+index)) answered++;
-  });
-  return {questions,answered};
 }
 function recordStudyAnswer(session,written,correct){
   const owner=studyOwner(), date=new Date();
@@ -57,39 +38,32 @@ function recordStudyAnswer(session,written,correct){
   const prefix=studyNamespace(owner)+session.runId+'/';
   const key=prefix+session.pos;
   if(!MY_SET.has(session.order[session.pos]) && !store.has(key) &&
-     !store.set(key,[day,Number(written)+2*Number(correct)])){
+     !store.set(key,[day,Number(written)+2*Number(correct),date.getTime()])){
     announce('Не удалось сохранить статистику на устройстве.');
     return;
   }
 
-  const config=SESSION[session.mode];
-  if(!config.dynamic && session.state.every(answer=>answer.checked) && !store.has(prefix+'complete')){
-    const {questions,answered}=studyRunCoverage(session,owner);
-    if(questions>1 && answered===questions && !store.set(prefix+'complete',[day,questions])){
-      announce('Не удалось сохранить завершение теста на устройстве.');
-    }
-  }
   if(profileAuth.remote && owner) syncStudy(owner).catch(()=>{});
 }
-function summarizeStudy(records,completions){
-  const wrongDays=new Set(), wrongRuns=new Set(), correctByRun=new Map();
-  let recipes=0,mistakes=0,streak=0,consecutive=0,previous=null;
-  for(const answer of records){
-    if(answer.correct){
-      if(answer.written) recipes++;
-      correctByRun.set(answer.run_id,(correctByRun.get(answer.run_id) || 0)+1);
-    }else{
-      mistakes++;
-      wrongDays.add(answer.study_day);
-      wrongRuns.add(answer.run_id);
+function summarizeStudy(records){
+  const legacy=records.filter(answer=>answer.answered_at_ms==null);
+  const recent=records.filter(answer=>answer.answered_at_ms!=null);
+  legacy.sort((a,b)=>a.run_id.localeCompare(b.run_id) || a.question-b.question);
+  recent.sort((a,b)=>a.answered_at_ms-b.answered_at_ms || a.run_id.localeCompare(b.run_id) || a.question-b.question);
+  let recipes=0,mistakes=0,streak=0;
+  for(const [answers,historical] of [[legacy,true],[recent,false]]){
+    let consecutive=0,previous;
+    for(const answer of answers){
+      if(historical && (answer.run_id!==previous?.run_id || answer.question!==previous.question+1)) consecutive=0;
+      if(answer.correct){
+        if(answer.written) recipes++;
+        streak=Math.max(streak,++consecutive);
+      }else{
+        mistakes++;
+        consecutive=0;
+      }
+      previous=answer;
     }
-  }
-  const days=new Set(completions.filter(run=>!wrongDays.has(run.study_day) && !wrongRuns.has(run.run_id) && correctByRun.get(run.run_id)===run.questions)
-    .map(run=>run.study_day));
-  for(const day of [...days.keys()].sort()){
-    const ordinal=Date.parse(day+'T00:00:00Z')/86400000;
-    consecutive=ordinal===previous+1 ? consecutive+1 : 1;
-    streak=Math.max(streak,consecutive); previous=ordinal;
   }
   return {recipes,mistakes,streak,attempts:records.length};
 }
@@ -98,58 +72,62 @@ function syncStudy(owner){
   if(!owner || !profileAuth.remote) return Promise.resolve();
   if(studySyncs.has(owner)) return studySyncs.get(owner);
   const task=(async()=>{
+    const versioned=await hasRemoteAnswerStreak();
     while(owner===studyOwner()){
-      const pending=studyRecords(owner).filter(a=>!a.sent);
-      if(pending.length){
-        for(let i=0;i<pending.length;i+=100){
-          if(owner!==studyOwner()) return;
-          const batch=pending.slice(i,i+100);
-          const answers=batch.map(({run_id,question,study_day,written,correct})=>({run_id,question,study_day,written,correct}));
-          await profileAuth.studyRpc('submit_study_answers',{account:owner,answers},owner);
-          for(const a of batch){
-            if(!store.set(a.key,[a.study_day,4+Number(a.written)+2*Number(a.correct)])) throw new Error('Недостаточно памяти.');
-          }
+      const pending=studyRecords(owner).filter(a=>!a.sent || (versioned && a.answered_at_ms!=null && !a.timeSent));
+      if(!pending.length) break;
+      for(let i=0;i<pending.length;i+=100){
+        if(owner!==studyOwner()) return;
+        const batch=pending.slice(i,i+100);
+        const answers=batch.map(({run_id,question,study_day,written,correct,answered_at_ms})=>({run_id,question,study_day,written,correct,answered_at_ms}));
+        await profileAuth.studyRpc('submit_study_answers',{account:owner,answers},owner);
+        for(const a of batch){
+          const flags=Number(a.written)+2*Number(a.correct)+4+(versioned ? 8 : 0);
+          if(!store.set(a.key,[a.study_day,flags,a.answered_at_ms])) throw new Error('Недостаточно памяти.');
         }
-        // За время отправки могли появиться новые ответы. Завершения отправляем после них.
-        continue;
-      }
-      const completed=studyCompletions(owner).filter(run=>!run.sent).slice(0,100);
-      if(!completed.length) break;
-      const runs=completed.map(({run_id,study_day,questions})=>({run_id,study_day,questions}));
-      const saved=await profileAuth.studyRpc('submit_study_completions',{account:owner,runs},owner);
-      if(saved===null) break;
-      for(const run of completed){
-        if(!store.set(run.key,[run.study_day,run.questions,true])) throw new Error('Недостаточно памяти.');
       }
     }
   })().finally(()=>studySyncs.delete(owner));
   studySyncs.set(owner,task); return task;
 }
-function streakUnit(days){
-  return plural(days,'день','дня','дней');
+function metricNumber(n){
+  return Number(n).toLocaleString('ru-RU');
 }
-function metricNumber(key,n){
-  return Number(n).toLocaleString('ru-RU')+(key==='streak' ? ' '+streakUnit(n) : '');
+let studyStreakCapability;
+function hasRemoteAnswerStreak(){
+  if(!studyStreakCapability){
+    studyStreakCapability=profileAuth.studyRpc('study_answer_streak_version',{}).then(version=>version===2).catch(()=>{
+      studyStreakCapability=null;
+      return false;
+    });
+  }
+  return studyStreakCapability;
 }
 function statsGrid(stats,keys=Object.keys(STUDY_METRICS)){
   return keys.map(key=>{
     const value=Number(stats[key] || 0);
-    const unit=key==='streak' ? ` <span class="stat-unit">${streakUnit(value)}</span>` : '';
+    const unit=key==='streak' ? ` <span class="stat-unit">${plural(value,'ответ','ответа','ответов')}</span>` : '';
     return `<div><dt>${STUDY_METRICS[key].label}</dt><dd>${value.toLocaleString('ru-RU')}${unit}</dd></div>`;
   }).join('');
 }
 function studyPanel(){
   const owner=studyOwner(), remote=profileAuth.remote && owner;
-  const cacheKey='pharma_totals_v2:'+studyNamespace(owner);
-  const local=summarizeStudy(studyRecords(owner),studyCompletions(owner));
+  const namespace=studyNamespace(owner);
+  const cacheKey='pharma_totals_v3:'+namespace;
+  const local=summarizeStudy(studyRecords(owner));
   const cached=remote && store.get(cacheKey);
+  const legacy=remote && store.get('pharma_totals_v2:'+namespace);
+  const displayed={...(cached || legacy || local),streak:Math.max(cached?.streak || 0,local.streak)};
   if(remote) queueMicrotask(async()=>{
     const panel=document.getElementById('studyPanel');
     if(!panel) return;
     try{
       await syncStudy(owner);
-      const [stats]=await profileAuth.studyRpc('my_study_stats',{},owner);
-      const totals=stats || {recipes:0,streak:0,mistakes:0};
+      const [[stats],versioned]=await Promise.all([
+        profileAuth.studyRpc('my_study_stats',{},owner),hasRemoteAnswerStreak()
+      ]);
+      const totals={recipes:stats?.recipes || 0,mistakes:stats?.mistakes || 0,
+        streak:versioned ? (Number(stats?.streak) || 0) : local.streak};
       store.set(cacheKey,totals);
       if(panel.isConnected && owner===studyOwner()){
         panel.querySelector('dl').innerHTML=statsGrid(totals);
@@ -157,12 +135,12 @@ function studyPanel(){
       }
     }catch{
       if(panel.isConnected && owner===studyOwner()){
-        panel.querySelector('small').textContent=cached ? 'Последние данные с сервера · нет связи' : 'На этом устройстве · нет связи с рейтингом';
+        panel.querySelector('small').textContent=(cached || legacy) ? 'Последние данные с сервера · нет связи' : 'На этом устройстве · нет связи с рейтингом';
       }
     }
   });
   return `<section class="profile-panel study-panel" id="studyPanel"><h2>Статистика обучения</h2>
-    <dl class="profile-stats">${statsGrid(cached || local)}</dl>
+    <dl class="profile-stats">${statsGrid(displayed)}</dl>
     <small role="status">${remote?'Синхронизация…':''}</small></section>`;
 }
 function publicLabel(value){
@@ -171,7 +149,7 @@ function publicLabel(value){
 function localLeaders(metric){
   const owner=studyOwner();
   return studyKeys(profileAuth.prefix).map(key=>store.get(key)).filter(a=>a?.email).map(a=>{
-    const stats=summarizeStudy(studyRecords(a.email),studyCompletions(a.email));
+    const stats=summarizeStudy(studyRecords(a.email));
     const name=publicLabel(a.name) || 'Участник', nick=publicLabel(a.nick);
     return {id:a.email,profile:{name,nick,avatar:a.avatar,bio:a.bio,...stats},display_name:nick || name,score:stats[metric],attempts:stats.attempts,mine:a.email===owner};
   }).filter(row=>row.attempts && (metric==='mistakes' || row.score>0))
@@ -182,7 +160,7 @@ const rankCacheName='pharma-ranking-v1';
 const rankCacheLimit=10;
 const rankCacheUpdates=new Map();
 function rankCacheKey(metric){
-  return new URL('./ranking-cache/'+encodeURIComponent(profileServer.url)+'/'+metric,location.href).href;
+  return new URL('./ranking-cache/'+encodeURIComponent(profileServer.url)+'/'+(metric==='streak'?'answer-streak':metric),location.href).href;
 }
 // IndexedDB сохраняет фотографии отдельно от localStorage с учебным прогрессом.
 let rankDatabase;
@@ -335,9 +313,10 @@ function rankMember(row,placement,metric){
     : esc(initials);
   const avatar=`<span class="rank-avatar" aria-hidden="true">${picture}</span>`;
   const identity=cached ? '' : `<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
-  const unit=metric==='recipes' ? plural(row.score,'рецепт','рецепта','рецептов') :
+  const unit=metric==='streak' ? plural(row.score,'ответ','ответа','ответов') :
+    metric==='recipes' ? plural(row.score,'рецепт','рецепта','рецептов') :
     metric==='mistakes' ? plural(row.score,'ошибка','ошибки','ошибок') : '';
-  const score=cached ? '' : `<b class="rank-score">${metricNumber(metric,row.score)}${podium && unit?' '+unit:''}</b>`;
+  const score=cached ? '' : `<b class="rank-score">${metricNumber(row.score)}${podium && unit?' '+unit:''}</b>`;
   const action=row.profile || row.member_id ? 'Открыть профиль' : 'Посмотреть результат';
   const open=cached ? '' : `<button type="button" class="rank-open" aria-haspopup="dialog" aria-label="${action}: ${esc(name)}, место ${placement}"></button>`;
   return `<li class="${className}" value="${placement}">${open}${podium
@@ -355,11 +334,12 @@ async function openRankProfile(row,metric,readProfile){
     <section class="rank-profile-body" aria-live="polite">Загружаем профиль…</section>${CLOSE_BTN}`);
   const body=sheetRoot.querySelector('.rank-profile-body');
   try{
-    const account=await readProfile();
+    const [account,versioned]=await Promise.all([readProfile(),
+      row.profile ? true : hasRemoteAnswerStreak()]);
     if(!body.isConnected) return;
     if(!account){ body.textContent='Профиль больше не доступен в рейтинге.'; return; }
     body.innerHTML=`<div class="profile-identity">${profileAvatar(account)}<div><h3>${esc(account.name)}</h3>
-      ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div>${profileBio(account.bio)}<dl class="profile-stats">${statsGrid(account)}</dl>`;
+      ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div>${profileBio(account.bio)}<dl class="profile-stats">${statsGrid(account,versioned ? undefined : ['recipes','mistakes'])}</dl>`;
   }catch{ if(body.isConnected) body.textContent='Не удалось загрузить профиль. Откройте его ещё раз.'; }
 }
 function insertRankMember(container,row,place,metric,batch){
@@ -409,7 +389,12 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
     let rows,version=null;
     const owner=studyOwner();
     if(remote){
-      await syncStudy(studyOwner()).catch(()=>{});
+      if(metric==='streak' && !await hasRemoteAnswerStreak()){
+        rankRefresh(container,'');
+        status.textContent='Рейтинг серий появится после обновления сервера.';
+        return;
+      }
+      await syncStudy(owner).catch(()=>{});
       if(initial && rankVersionAvailable){
         version=await profileAuth.studyRpc('study_ranking_version',{metric});
         if(version===null) rankVersionAvailable=false;

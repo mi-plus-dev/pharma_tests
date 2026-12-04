@@ -26,8 +26,8 @@ def main():
           check();check();
         }""")
         owner_page.evaluate("""async()=>{await syncStudy(studyOwner());go('profile')}""")
-        expect(owner_page.locator("#studyPanel small")).to_have_text("По всем устройствам")
-        expect(owner_page.locator("#studyPanel dd")).to_have_text(["1", "0 дней", "0"])
+        expect(owner_page.locator("#studyPanel small")).to_be_hidden()
+        expect(owner_page.locator("#studyPanel dd")).to_have_text(["1", "1 ответ", "0"])
         summary = owner_page.evaluate("""async()=>{
           const owner=studyOwner();
           const runs=['2024-04-01','2024-04-02','2024-04-03'].map(study_day=>({run_id:studyRunId(),study_day,questions:2}));
@@ -37,7 +37,6 @@ def main():
           const args={account:owner,answers};
           const first=await profileAuth.studyRpc('submit_study_answers',args,owner);
           const repeat=await profileAuth.studyRpc('submit_study_answers',args,owner);
-          await profileAuth.studyRpc('submit_study_completions',{account:owner,runs},owner);
           const [totals]=await profileAuth.studyRpc('my_study_stats',{},owner);
           return {first,repeat,totals};
         }""")
@@ -55,16 +54,17 @@ def main():
         assert dialog.locator(".profile-bio p").text_content() == bio
         expect(dialog).not_to_contain_text(email)
         expect(dialog.locator(".profile-avatar img")).to_have_attribute("src", avatar)
-        expect(dialog.locator("dd")).to_have_text(["1", "2 дня", "1"])
+        expect(dialog.locator("dd")).to_have_text(["1", "2 ответа", "1"])
         fields = public.evaluate("async id => Object.keys((await profileAuth.studyRpc('study_member_profile',{member:id}))[0])", owner)
         assert set(fields) == {"name", "nick", "avatar", "bio", "recipes", "streak", "mistakes"}
         click(public, "Закрыть")
         public.get_by_role("button", name="Серия", exact=True).click()
-        expect(public.locator(".rank-podium")).to_contain_text("2 дня")
+        expect(public.locator(".rank-podium")).to_contain_text("2 ответа")
         # During a staged rollout the old ranking can still show the selected result.
         public.route("**/rpc/study_leaderboard_members", lambda route: route.fulfill(
             status=404, content_type="application/json", body='{"code":"PGRST202"}'
         ))
+        public.evaluate("rankPages.clear()")
         click(public, "Рецепты")
         public.get_by_role("button", name="Посмотреть результат: " + nick).click()
         expect(public.get_by_role("dialog").locator("dd")).to_have_text(["1"])
@@ -88,7 +88,7 @@ def main():
         assert own_public == []
         assert second.evaluate("profileAuth.studyRpc('my_study_stats',{})") == []
         completed = second.evaluate("""async()=>{
-          const owner=studyOwner(), results=[];
+          const owner=studyOwner(), results=[]; let expected=0;
           for(const [block,mode] of ['study','writeBlock'].entries()){
             openBlock(mode,block);
             const run=cur();
@@ -99,18 +99,17 @@ def main():
               else st.typed={latin:d[4].split(' (')[0],dose:d[1],group:d[3]};
               check();
             };
-            // Reaching the end with a skipped question cannot complete the test.
             for(let pos=1;pos<run.order.length;pos++) answer(pos);
-            const before=studyCompletions(owner).length;
             answer(0);
             await syncStudy(owner);
-            const local=summarizeStudy(studyRecords(owner),studyCompletions(owner));
+            expected+=run.order.length;
+            const local=summarizeStudy(studyRecords(owner));
             const [remote]=await profileAuth.studyRpc('my_study_stats',{},owner);
-            results.push([before,studyCompletions(owner).length,local.streak,remote.streak]);
+            results.push([expected,local.streak,remote.streak]);
           }
           return results;
         }""")
-        assert completed == [[0, 1, 1, 1], [1, 2, 1, 1]]
+        assert all(expected == local == remote for expected, local, remote in completed), completed
         browser.close()
     print("PASS: built-in answer, idempotency, streaks, public ranking and ownership")
 

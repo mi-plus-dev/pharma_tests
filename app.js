@@ -1868,10 +1868,6 @@ function viewSummary(S, cfg, t){
   } else {
     heading = cfg.grp ? 'Папка пройдена' : cfg.block ? `Блок ${S.block+1} пройден` : 'Круг завершён';
     primary = `<button class="btn btn-primary" type="button" data-act="restart">${cfg.block ? 'Пройти заново' : 'Новый круг'}</button>`;
-    if(!cfg.grp && !cfg.collection && !skipped.length){
-      const {questions,answered} = studyRunCoverage(S,studyOwner());
-      if(answered>0 && answered<questions) note = '<p class="summary-note">В вашей статистике только часть ответов этого круга. Для серии пройдите целый тест в одном профиле или целиком как гость.</p>';
-    }
     if(nm) after = '<button class="btn btn-secondary btn-block after" type="button" data-act="go" data-mode="mistakes">Работа над ошибками</button>';
   }
   setTop({back: cfg.grp ? myGrpName(S.block) : cfg.block ? 'Блоки' : cfg.dynamic ? 'Ошибки' : cfg.sem ? semName(S.sem) : cfg.collection ? 'Избранные тесты' : mode==='quiz' ? 'Тест' : 'Впиши сам', compact:true, score:t, progress:1});

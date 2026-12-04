@@ -35,6 +35,8 @@ def ranking(browser, url, legacy):
         name = route.request.url.rsplit("/", 1)[1]
         args = route.request.post_data_json
         calls.append(name)
+        if name == "study_answer_streak_version":
+            return route.fulfill(json=2)
         if name == "study_ranking_version":
             if legacy:
                 return route.fulfill(status=404, json={"code": "PGRST202"})
@@ -75,7 +77,7 @@ def ranking(browser, url, legacy):
     expect(page.locator(".place-1 img")).to_have_count(1)
     expected = ["study_leaderboard_members"] if legacy else [
         "study_ranking_version", "study_leaderboard_members", "study_member_avatars"]
-    assert calls[before:] == expected, calls[before:]
+    assert calls[before:] == ["study_answer_streak_version", *expected], calls[before:]
     size = 1
     page.get_by_role("button", name="Ошибки", exact=True).click()
     expect(page.locator(".rank-link")).to_be_visible()

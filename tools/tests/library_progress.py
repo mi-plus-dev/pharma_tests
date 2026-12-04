@@ -102,12 +102,16 @@ def ownership(browser, url):
     }""")
     for owner in ("", "first", "second"):
         assert page.evaluate("owner=>studyRecords(owner).length", owner) == 1
-        assert page.evaluate("owner=>studyCompletions(owner).length", owner) == 0
-    assert page.evaluate("""viewSummary(sample,SESSION.quiz,{c:3,w:0,wrong:[]}).includes('в одном профиле')""")
+        assert page.evaluate("owner=>summarizeStudy(studyRecords(owner)).streak", owner) == 1
     page.evaluate("""() => {sample.runId=studyRunId();sample.state=sample.order.map(()=>KIND.choice.blank());
       answer(0);answer(1);answer(2);answer(2)}""")
-    assert page.evaluate("studyCompletions('second').length") == 1
-    assert page.evaluate("summarizeStudy(studyRecords('second'),studyCompletions('second')).streak") == 1
+    assert page.evaluate("summarizeStudy(studyRecords('second')).streak") == 4
+    stats = page.evaluate("""() => {
+      const row=(run_id,question,correct,answered_at_ms)=>({run_id,question,correct,answered_at_ms,written:true});
+      const answers=[row('a',0,true,1),row('b',1,true,2),row('b',0,false,3),row('c',0,true,4)];
+      return summarizeStudy(answers.reverse());
+    }""")
+    assert stats == {"recipes":3,"mistakes":1,"streak":2,"attempts":4}
     page.close()
 
 
@@ -120,6 +124,7 @@ def sync_backlog(browser, url):
       const batches=[];
       let retry=false;
       profileAuth.studyRpc=async(name,{answers})=>{
+        if(name==='study_answer_streak_version') return 2;
         batches.push(answers.length);
         if(batches.length===1) store.set(prefix+230,['2026-12-01',3]);
         if(batches.length===2) throw Error('offline');
@@ -131,6 +136,25 @@ def sync_backlog(browser, url):
       return [retry,first,batches,studyRecords(owner).filter(a=>a.sent).length];
     }""")
     assert result == [True,100,[100,100,100,31],231], result
+    replay = page.evaluate("""async()=>{
+      const owner='backlog', key=studyNamespace(owner)+'run/231';
+      studyStreakCapability=null;
+      store.set(key,['2026-12-01',3,100]);
+      let version=null, requests=[];
+      profileAuth.studyRpc=async(name,{answers})=>{
+        if(name==='study_answer_streak_version') return version;
+        requests.push(...answers.map(a=>a.answered_at_ms));
+        return answers.length;
+      };
+      await syncStudy(owner);
+      version=2;
+      studyStreakCapability=null;
+      await syncStudy(owner);
+      await syncStudy(owner);
+      return requests;
+    }""")
+    assert replay == [100, 100], replay
+
     page.close()
 
 
