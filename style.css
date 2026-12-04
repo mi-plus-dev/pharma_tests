@@ -1037,9 +1037,23 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 
 /* Профиль и рейтинг */
 .profile-nav button{min-width:0}
-.study-panel .profile-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
-.study-panel .profile-stats div{padding:10px}
-.study-panel small,.ranking-results>p{color:var(--muted)}
+.study-panel{gap:10px;padding-bottom:8px}
+.study-panel .profile-stats{grid-template-columns:1fr;gap:0}
+.study-panel .profile-stats div{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,112px);align-items:center;
+  gap:12px;padding:8px 0;border-radius:0;background:transparent;
+}
+.study-panel .profile-stats div + div{border-top:1px solid var(--line)}
+.study-panel dt{color:var(--ink);font:500 14px/1.35 var(--sans)}
+.study-panel dd{
+  min-height:34px;padding:5px 6px;border-radius:var(--r-sm);background:var(--inset);
+  color:var(--accent);font:700 20px/1.2 var(--display);
+  text-align:center;overflow-wrap:anywhere;
+}
+.study-panel .stat-unit{color:var(--ink);font:500 12px var(--sans);white-space:nowrap}
+.study-panel small{color:var(--muted)}
+.study-panel small:empty{display:none}
+.ranking-results>p{color:var(--muted)}
 .rank-tabs{display:flex;gap:4px;padding:4px;margin:0 0 22px;border-radius:14px;background:var(--inset)}
 .rank-tabs button{flex:1;min-height:42px;border:0;border-radius:10px;color:var(--muted);background:transparent;font:inherit;font-weight:600}
 .rank-tabs button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px var(--line)}
@@ -1081,7 +1095,7 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 .rank-row .rank-avatar{width:32px;height:32px;margin:0;border:1px solid var(--line);color:var(--muted);font-size:11px}
 .rank-position{font-variant-numeric:tabular-nums;color:var(--muted)}
 .ranking-results [data-rank-more]{width:100%;margin-top:16px}
-@media(max-width:380px){.profile-nav button{flex-direction:column;gap:2px;font-size:12px}.study-panel .profile-stats{grid-template-columns:1fr}.study-panel .profile-stats div{flex-direction:row;justify-content:space-between;align-items:center}}
+@media(max-width:380px){.profile-nav button{flex-direction:column;gap:2px;font-size:12px}}
 
 .podium-member,.rank-row{position:relative}
 .rank-open{position:absolute;inset:0;z-index:1;width:100%;height:100%;border:0;border-radius:8px;background:transparent;cursor:pointer}

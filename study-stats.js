@@ -125,11 +125,18 @@ function syncStudy(owner){
   })().finally(()=>studySyncs.delete(owner));
   studySyncs.set(owner,task); return task;
 }
+function streakUnit(days){
+  return plural(days,'день','дня','дней');
+}
 function metricNumber(key,n){
-  return Number(n).toLocaleString('ru-RU')+(key==='streak' ? ' '+plural(n,'день','дня','дней') : '');
+  return Number(n).toLocaleString('ru-RU')+(key==='streak' ? ' '+streakUnit(n) : '');
 }
 function statsGrid(stats,keys=Object.keys(STUDY_METRICS)){
-  return keys.map(key=>`<div><dt>${STUDY_METRICS[key].label}</dt><dd>${metricNumber(key,stats[key] || 0)}</dd></div>`).join('');
+  return keys.map(key=>{
+    const value=Number(stats[key] || 0);
+    const unit=key==='streak' ? ` <span class="stat-unit">${streakUnit(value)}</span>` : '';
+    return `<div><dt>${STUDY_METRICS[key].label}</dt><dd>${value.toLocaleString('ru-RU')}${unit}</dd></div>`;
+  }).join('');
 }
 function studyPanel(){
   const owner=studyOwner(), remote=profileAuth.remote && owner;
@@ -146,7 +153,7 @@ function studyPanel(){
       store.set(cacheKey,totals);
       if(panel.isConnected && owner===studyOwner()){
         panel.querySelector('dl').innerHTML=statsGrid(totals);
-        panel.querySelector('small').textContent='По всем устройствам';
+        panel.querySelector('small').textContent='';
       }
     }catch{
       if(panel.isConnected && owner===studyOwner()){
@@ -155,9 +162,8 @@ function studyPanel(){
     }
   });
   return `<section class="profile-panel study-panel" id="studyPanel"><h2>Статистика обучения</h2>
-    <p>Для серии пройдите целиком хотя бы один встроенный тест за день. Засчитываются оба режима. Любая ошибка во встроенных рецептах прерывает серию.</p>
     <dl class="profile-stats">${statsGrid(cached || local)}</dl>
-    <small>${remote?'Синхронизация…':owner?'На этом устройстве':'Гостевой прогресс на этом устройстве'}</small></section>`;
+    <small role="status">${remote?'Синхронизация…':''}</small></section>`;
 }
 function publicLabel(value){
   return /[^\s@]+@[^\s@]+/.test(value || '') ? '' : String(value || '').trim();
