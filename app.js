@@ -1602,14 +1602,22 @@ function viewMenu(){
       <div class="rx-brand"><h1 class="rx-title"><span class="rx-r">Р</span>ецепты</h1></div>
     </header>
     ${updateReady ? UPDATE_BANNER : ''}
-    <div class="rx-rows rx-acc">
-      ${row('data-act="howWrite"', 'Как писать рецепты', 'clip')}
-      ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'book')}
-      ${row('data-act="go" data-mode="tests"', 'Тесты', 'cad')}
-      ${withReset('mistakes', row('data-act="go" data-mode="mistakes"', 'Работа над ошибками', 'scis'))}
-      ${row('data-act="go" data-mode="myrx"', 'Мои рецепты', 'pen')}
-      ${row('data-act="go" data-mode="reference"', 'Справочник', 'search')}
-    </div>
+    <section class="rx-menu-group" aria-labelledby="rx-menu-primary">
+      <h2 class="rx-menu-label" id="rx-menu-primary">Главное</h2>
+      <div class="rx-rows">
+        ${row('data-act="howWrite"', 'Как писать рецепты', 'clip')}
+        ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'book')}
+        ${row('data-act="go" data-mode="tests"', 'Тесты', 'cad')}
+      </div>
+    </section>
+    <section class="rx-menu-group" aria-labelledby="rx-menu-other">
+      <h2 class="rx-menu-label" id="rx-menu-other">Другое</h2>
+      <div class="rx-rows">
+        ${withReset('mistakes', row('data-act="go" data-mode="mistakes"', 'Работа над ошибками', 'scis'))}
+        ${row('data-act="go" data-mode="myrx"', 'Мои рецепты', 'pen')}
+        ${row('data-act="go" data-mode="reference"', 'Справочник', 'search')}
+      </div>
+    </section>
     ${footerHtml()}
     <button class="feedback-link tour-dim-able" type="button" aria-haspopup="dialog" data-act="feedback">Предложения по улучшению</button>`;
 }
