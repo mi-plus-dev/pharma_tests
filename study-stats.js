@@ -104,11 +104,7 @@ function hasRemoteAnswerStreak(){
   return studyStreakCapability;
 }
 function statsGrid(stats,keys=Object.keys(STUDY_METRICS)){
-  return keys.map(key=>{
-    const value=Number(stats[key] || 0);
-    const unit=key==='streak' ? ` <span class="stat-unit">${plural(value,'ответ','ответа','ответов')}</span>` : '';
-    return `<div><dt>${STUDY_METRICS[key].label}</dt><dd>${value.toLocaleString('ru-RU')}${unit}</dd></div>`;
-  }).join('');
+  return keys.map(key=>`<div><dt>${STUDY_METRICS[key].label}</dt><dd>${metricNumber(stats[key] || 0)}</dd></div>`).join('');
 }
 function studyPanel(){
   const owner=studyOwner(), remote=profileAuth.remote && owner;

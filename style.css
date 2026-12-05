@@ -1050,7 +1050,6 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
   color:var(--accent);font:700 20px/1.2 var(--display);
   text-align:center;overflow-wrap:anywhere;
 }
-.study-panel .stat-unit{color:var(--ink);font:500 12px var(--sans);white-space:nowrap}
 .study-panel small{color:var(--muted)}
 .study-panel small:empty{display:none}
 .ranking-results>p{color:var(--muted)}

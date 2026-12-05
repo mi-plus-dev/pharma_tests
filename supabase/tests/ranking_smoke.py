@@ -27,7 +27,7 @@ def main():
         }""")
         owner_page.evaluate("""async()=>{await syncStudy(studyOwner());go('profile')}""")
         expect(owner_page.locator("#studyPanel small")).to_be_hidden()
-        expect(owner_page.locator("#studyPanel dd")).to_have_text(["1", "1 ответ", "0"])
+        expect(owner_page.locator("#studyPanel dd")).to_have_text(["1", "1", "0"])
         summary = owner_page.evaluate("""async()=>{
           const owner=studyOwner();
           const runs=['2024-04-01','2024-04-02','2024-04-03'].map(study_day=>({run_id:studyRunId(),study_day,questions:2}));
@@ -54,7 +54,7 @@ def main():
         assert dialog.locator(".profile-bio p").text_content() == bio
         expect(dialog).not_to_contain_text(email)
         expect(dialog.locator(".profile-avatar img")).to_have_attribute("src", avatar)
-        expect(dialog.locator("dd")).to_have_text(["1", "2 ответа", "1"])
+        expect(dialog.locator("dd")).to_have_text(["1", "2", "1"])
         fields = public.evaluate("async id => Object.keys((await profileAuth.studyRpc('study_member_profile',{member:id}))[0])", owner)
         assert set(fields) == {"name", "nick", "avatar", "bio", "recipes", "streak", "mistakes"}
         click(public, "Закрыть")
