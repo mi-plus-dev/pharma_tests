@@ -204,6 +204,38 @@ def offline_logout(browser, url):
     page.close()
 
 
+def reference_navigation(browser, url):
+    page = open_app(browser, url)
+    page.get_by_role("button", name="Справочник", exact=True).click()
+    search = page.get_by_role("searchbox")
+    search.fill("Metoprololi")
+    row = page.locator("#refList button").first
+    expect(row).to_contain_text("Метопролол")
+    row.click()
+    detail = page.get_by_role("heading", name="Метопролол", exact=True)
+    expect(detail).to_be_visible()
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    page.reload()
+    expect(detail).to_be_visible()
+    page.go_back()
+    expect(search).to_have_value("Metoprololi")
+    expect(row).to_be_focused()
+    page.go_forward()
+    expect(detail).to_be_visible()
+    page.get_by_role("button", name="Справочник", exact=True).click()
+    page.get_by_role("button", name="Очистить поиск").click()
+    row = page.locator("#refList button").nth(40)
+    row.scroll_into_view_if_needed()
+    row.click()
+    previous_scroll = page.evaluate("referenceScroll")
+    assert previous_scroll > 0
+    page.get_by_role("button", name="Справочник", exact=True).click()
+    expect(row).to_be_focused()
+    page.wait_for_function("previous => Math.abs(scrollY - previous) < 30", arg=previous_scroll)
+    assert not page.errors, page.errors
+    page.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url")
@@ -219,4 +251,6 @@ if __name__ == "__main__":
         ownership(browser,args.url)
         offline_logout(browser,args.url)
         print("PASS account switch and offline logout",flush=True)
+        reference_navigation(browser,args.url)
+        print("PASS reference search, details, browser history and scroll restoration",flush=True)
         browser.close()

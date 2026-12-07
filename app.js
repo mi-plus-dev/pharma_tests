@@ -662,7 +662,7 @@ const LISTS = {
   groupList:      {target:'groupCards', title:'Карточки по блокам'}
 };
 // Куда ведёт «Назад»; всё, чего здесь нет, возвращает в меню
-const PARENT = {...PROFILE_PARENT, ranking:'menu', study:'studyList', writeBlock:'writeBlockList', groupCards:'groupList', mistakesQuiz:'mistakes', mistakesWrite:'mistakes',
+const PARENT = {...PROFILE_PARENT, refDrug:'reference', ranking:'menu', study:'studyList', writeBlock:'writeBlockList', groupCards:'groupList', mistakesQuiz:'mistakes', mistakesWrite:'mistakes',
   semQuiz:'semMenu', semWrite:'semMenu', tests:'menu', semMenu:'tests', exam:'tests',
   quiz:'examQuiz', write:'examWrite', studyList:'examQuiz', writeBlockList:'examWrite', examQuiz:'exam', examWrite:'exam',
   cardsMenu:'menu', groupList:'cardsMenu',
@@ -964,6 +964,11 @@ function saveCards(){
 let lastViewJson = '';
 function saveView(){
   const v = {mode, grpId:curGrp, semIdx, cardsBack, studyBlockIdx:lastBlock.study, wbBlockIdx:lastBlock.writeBlock, groupIdx:lastBlock.groupCards, grpBack, cardsKey: mode==='groupCards' && typeof cards.block==='string' ? cards.block : ''};
+  if(mode==='reference' || mode==='refDrug'){
+    v.refQuery = referenceQuery;
+    v.refDrug = referenceDrug?.[0] || '';
+    v.refScroll = referenceScroll;
+  }
   const j = JSON.stringify(v);
   if(j === lastViewJson) return;   // ничего не изменилось — localStorage не трогаем
   lastViewJson = j;
@@ -982,6 +987,12 @@ function restoreView(v = objOf(store.get(KEYS.view))){
   if(['myTests','myQuiz','myWrite'].includes(m)) m = 'tests';
   if(m==='myrxEdit') m = 'myrx';   // черновик редактора не восстанавливается
   if(ORPHAN_MODES.has(m)) m = 'menu';
+  if(m==='reference' || m==='refDrug'){
+    referenceQuery = typeof v.refQuery==='string' ? v.refQuery.slice(0,120) : '';
+    referenceDrug = DB_BY_NAME.get(v.refDrug);
+    referenceScroll = Number.isFinite(v.refScroll) ? Math.max(0,v.refScroll) : 0;
+    if(m==='refDrug' && !referenceDrug) m = 'reference';
+  }
   // Первый запуск после перехода на единые блоки: прогресс старых блоков удаляется,
   // а вместо старого блока открывается список новых
   let migrated = false;
@@ -1383,8 +1394,8 @@ function tile(o){
   </div>`;
 }
 // Строка препарата в списке ошибок и справочнике
-function drugRow(d, {note, match} = {}){
-  return `<button class="row" type="button" data-act="drug" data-d="${DB_INDEX.get(d)}">
+function drugRow(d, {note, match, action='drug'} = {}){
+  return `<button class="row" type="button" data-act="${action}" data-d="${DB_INDEX.get(d)}">
     <span class="row-main"><span class="row-title">${esc(d[0])}</span><span class="row-sub">${esc(grpText(d))}</span>${match ? `<span class="row-sub">${esc(match)}</span>` : ''}</span>${note ? `<span class="row-note">${note}</span>` : ''}
   </button>`;
 }
@@ -1724,37 +1735,78 @@ function viewMistakes(){
 }
 
 // Справочник: поиск по названию, латыни, группе и другим названиям
+let referenceQuery = '', referenceDrug, referenceScroll = 0;
 const REF = DB.map(d => {
   const fields = [
-    {label:'Название', value:d[0]},
+    {value:d[0]},
     {label:'Латинское название', value:d[4]},
-    {label:'Группа', value:d[3]},
+    {value:d[3]},
     {label:'Другое название', value:INFO[d[0]]?.s}
   ].map(field => ({...field, key:normalizeAnswer(field.value)}));
   return {d, fields, key:fields.map(field => field.key).filter(Boolean).join(' ')};
 }).sort((a,b) => a.d[0].localeCompare(b.d[0], 'ru'));
-function refRows(q){
-  const nq = normalizeAnswer(q);
-  const rows = REF.flatMap(({d, fields, key}) => {
-    if(!nq) return [drugRow(d)];
-    if(!key.includes(nq)) return [];
-    const field = fields.find(field => field.key.includes(nq));
-    if(!field) return [drugRow(d, {match:'Совпадение по нескольким полям'})];
-    const match = field.label === 'Название' || field.label === 'Группа'
-      ? `Совпадение по полю «${field.label}»`
-      : `${field.label}: ${field.value}`;
-    return [drugRow(d, {match})];
-  });
-  return rows.length
-    ? `<div class="rows">${rows.join('')}</div>`
-    : '<p class="empty-text">Ничего не нашлось. Проверьте написание или поищите по группе.</p>';
+function referenceResults(query){
+  const needle = normalizeAnswer(query), groups = new Map();
+  let total = 0;
+  for(const {d, fields, key} of REF){
+    if(needle && !key.includes(needle)) continue;
+    const letter = needle ? '' : d[0][0].toLocaleUpperCase('ru');
+    if(!groups.has(letter)) groups.set(letter, []);
+    const field = needle && fields.find(field => field.key.includes(needle));
+    const match = field?.label ? `${field.label}: ${field.value}` : '';
+    groups.get(letter).push(drugRow(d, {match, action:'refDrug'}));
+    total++;
+  }
+  const html = total ? [...groups].map(([letter, rows]) =>
+    `<div class="ref-group">${letter ? `<h2 class="ref-letter">${esc(letter)}</h2>` : ''}<div class="ref-rows">${rows.join('')}</div></div>`
+  ).join('') : '<p class="empty-text">Ничего не нашлось. Проверьте написание или поищите по группе.</p>';
+  return {total,html};
 }
 function viewReference(){
   setTop({back:'Меню'});
-  return `<header class="page-head"><h1>Справочник</h1><p>Примеры поиска — «диуретики», «метопролол», «Metoprololi». Нажмите на найденный препарат, чтобы открыть карточку.</p></header>
-    <div class="search">${ICON.search}<input class="input" id="refQuery" type="search" placeholder="Фармгруппа, название или латынь" aria-label="Поиск по фармакологической группе, русскому или латинскому названию"
-      autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
-    <div id="refList">${refRows('')}</div>`;
+  const results = referenceResults(referenceQuery);
+  return `<div class="reference">
+    <header class="page-head ref-heading"><h1>Справочник</h1></header>
+    <div class="search ref-search">${ICON.search}<input class="input" id="refQuery" type="search" value="${esc(referenceQuery)}"
+      placeholder="Название, латынь или группа" aria-label="Поиск по названию, латыни или фармакологической группе"
+      autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" enterkeyhint="search">
+      <button id="refClear" class="ref-clear" type="button" aria-label="Очистить поиск" data-act="refClear"${referenceQuery ? '' : ' hidden'}>${svgIcon('<path d="m6 6 12 12M18 6 6 18"/>')}</button>
+    </div>
+    <p class="ref-count" id="refCount" role="status">${count(results.total)}</p>
+    <div id="refList">${results.html}</div>
+  </div>`;
+}
+function updateReferenceSearch(query){
+  referenceQuery = query;
+  referenceScroll = 0;
+  referenceDrug = undefined;
+  const results = referenceResults(query);
+  $id('refList').innerHTML = results.html;
+  $id('refCount').textContent = count(results.total);
+  $id('refClear').hidden = !query;
+  saveView();
+}
+function restoreReferenceScroll(){
+  // Браузер может восстановить прокрутку после popstate.
+  requestAnimationFrame(() => {
+    if(mode==='reference') scrollTo({top:referenceScroll, behavior:'instant'});
+  });
+}
+function viewReferenceDrug(){
+  const d = referenceDrug;
+  setTop({back:'Справочник'});
+  return `<article class="ref-drug">
+    <header class="page-head ref-drug-heading">
+      <h1>${esc(d[0])}</h1>
+      <p class="drug-latin" lang="la">${esc(d[4])}</p>
+      <p class="ref-drug-group">${esc(grpText(d))}</p>
+    </header>
+    <dl class="facts ref-dose">${facts([[FIELDS.dose,d[1]], [FIELDS.route,d[2]]])}</dl>
+    <section class="ref-description" aria-labelledby="refDescription">
+      <h2 id="refDescription">О препарате</h2>
+      ${drugFacts(d, false)}
+    </section>
+  </article>`;
 }
 
 function favoriteButton(d){
@@ -3269,7 +3321,7 @@ function myrxCopyText(text){
   });
 }
 
-const VIEWS = {ranking:viewRanking, ...Object.fromEntries(Object.keys(PROFILE_PARENT).map(id => [id, viewProfile])), tests: viewTests, cardsMenu:viewCardsMenu, favoriteTests:viewFavoriteTests, semMenu: viewSemMenu, myGroup: viewMyGroup, myrx: viewMyList, myrxEdit: viewMyEdit, menu: viewMenu, exam: viewExam, examQuiz: viewExamScope, examWrite: viewExamScope, mistakes: viewMistakes, reference: viewReference, groupCards: viewCards,
+const VIEWS = {ranking:viewRanking, ...Object.fromEntries(Object.keys(PROFILE_PARENT).map(id => [id, viewProfile])), tests: viewTests, cardsMenu:viewCardsMenu, favoriteTests:viewFavoriteTests, semMenu: viewSemMenu, myGroup: viewMyGroup, myrx: viewMyList, myrxEdit: viewMyEdit, menu: viewMenu, exam: viewExam, examQuiz: viewExamScope, examWrite: viewExamScope, mistakes: viewMistakes, reference: viewReference, refDrug: viewReferenceDrug, groupCards: viewCards,
   howto: viewHowTo};
 
 // Плавный подъём к началу страницы (около полсекунды, с замедлением к концу)
@@ -3383,6 +3435,7 @@ function draw(){
   if(ORPHAN_MODES.has(mode) || (!VIEWS[mode] && !LISTS[mode] && !SESSION[mode])) mode = 'menu';
   if(SESSION[mode] && !cur()) mode = parentOf(mode);   // сессия не найдена — на уровень выше
   if(mode==='myGroup' && !myGrpOk()) mode = 'menu';
+  if(mode==='refDrug' && !referenceDrug) mode = 'reference';
   saveView();
   closeSheet(true);
   if(!tour && !sheetRoot.childElementCount){      // страховка: если блокировка страницы «залипла», снимаем её
@@ -3415,7 +3468,12 @@ function draw(){
   fitRx();
   view.querySelectorAll('textarea[data-my]').forEach(autosizeArea);
   myrxNeedUpdate();
+  const returningToReference = mode==='reference' && lastScreenId.startsWith('refDrug|');
   afterDraw(focusSig, firstDraw);
+  if(returningToReference){
+    restoreReferenceScroll();
+    view.querySelector(`[data-act="refDrug"][data-d="${DB_INDEX.get(referenceDrug)}"]`)?.focus({preventScroll:true});
+  }
   tourRefresh();
   if(enterDir){
     const el = view.querySelector('.card');
@@ -3502,7 +3560,7 @@ function openInfo(){
   const hide = SESSION[S.mode].kind==='write' && !S.state[S.pos].checked;   // «Впиши сам»: латынь и синонимы пока скрыты
   openSheet(sheetHead(d, hide) + drugFacts(d, false, hide) + CLOSE_BTN);
 }
-// Полная карточка препарата — из итогов, списка ошибок и справочника
+// Полная карточка препарата — из итогов и списка ошибок
 function openDrug(d){
   if(!d) return;
   openSheet(`<div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>` + sheetHead(d) + drugFacts(d, true) + CLOSE_BTN);
@@ -3599,6 +3657,18 @@ const ACTIONS = {
     if(!saved) announce('Не удалось сохранить настройку.');
   },
   drug: el => openDrug(DB[+el.dataset.d]),
+  refDrug: el => {
+    referenceDrug = DB[+el.dataset.d];
+    referenceScroll = scrollY;
+    go('refDrug');
+  },
+  refClear: () => {
+    const input = $id('refQuery');
+    if(!input) return;
+    input.value = '';
+    input.focus({preventScroll:true});
+    updateReferenceSearch('');
+  },
   opt: el => selectOpt(el.dataset.cat, +el.dataset.i),
   check: () => check(),
   next: () => nextAnimated(),
@@ -3825,7 +3895,7 @@ document.addEventListener('keydown', e => { if(e.key==='Enter' && e.target && e.
 document.addEventListener('input', e => {
   const t = e.target;
   if(kbKind(t)) kbBarShow(t);
-  if(t.id==='refQuery'){ $id('refList').innerHTML = refRows(t.value); return; }
+  if(t.id==='refQuery'){ updateReferenceSearch(t.value); return; }
   if(t.dataset && t.dataset.gadd !== undefined){ const tg = t.closest('.my-tog'); if(tg) tg.classList.toggle('is-on', t.checked); const e = $id('myGaddErr'); if(e) e.hidden = true; myGaddRefresh(); return; }
   if(t.dataset && t.dataset.mytest){
     if(!rxDraft) return;
@@ -4136,7 +4206,13 @@ function syncHistory(){
   }catch{}
 }
 addEventListener('popstate', e => {
-  if(histIgnore > 0){ histIgnore--; syncHistory(); refreshDocTitle(); return; }
+  if(histIgnore > 0){
+    histIgnore--;
+    syncHistory();
+    refreshDocTitle();
+    if(mode==='reference') restoreReferenceScroll();
+    return;
+  }
   if(closeSheet()){ // открыто окно «i» — закрываем его и остаёмся на экране
     try{ history.pushState({d: depthOf(mode), route:JSON.parse(lastViewJson)}, ''); }catch{}
     return;
