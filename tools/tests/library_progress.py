@@ -207,8 +207,14 @@ def offline_logout(browser, url):
 def reference_navigation(browser, url):
     page = open_app(browser, url)
     page.get_by_role("button", name="Справочник", exact=True).click()
+    jump = page.get_by_role("combobox", name="Перейти к букве")
+    jump.select_option(label="М")
+    letter = page.get_by_role("heading", name="М", exact=True)
+    expect(letter).to_be_focused()
+    expect(letter).to_be_in_viewport(ratio=1)
     search = page.get_by_role("searchbox")
     search.fill("Metoprololi")
+    expect(jump).to_be_hidden()
     row = page.locator("#refList button").first
     expect(row).to_contain_text("Метопролол")
     row.click()
@@ -224,6 +230,7 @@ def reference_navigation(browser, url):
     expect(detail).to_be_visible()
     page.get_by_role("button", name="Справочник", exact=True).click()
     page.get_by_role("button", name="Очистить поиск").click()
+    expect(jump).to_be_visible()
     row = page.locator("#refList button").nth(40)
     row.scroll_into_view_if_needed()
     row.click()

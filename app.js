@@ -1743,36 +1743,46 @@ const REF = DB.map(d => {
     {value:d[3]},
     {label:'Другое название', value:INFO[d[0]]?.s}
   ].map(field => ({...field, key:normalizeAnswer(field.value)}));
-  return {d, fields, key:fields.map(field => field.key).filter(Boolean).join(' ')};
+  const letter = Array.from(d[0])[0].toLocaleUpperCase('ru');
+  return {d, letter, fields, key:fields.map(field => field.key).filter(Boolean).join(' ')};
 }).sort((a,b) => a.d[0].localeCompare(b.d[0], 'ru'));
+const REF_LETTERS = [...new Set(REF.map(item => item.letter))];
+const refLetterId = letter => 'refLetter' + letter.codePointAt(0);
 function referenceResults(query){
   const needle = normalizeAnswer(query), groups = new Map();
   let total = 0;
-  for(const {d, fields, key} of REF){
+  for(const {d, letter, fields, key} of REF){
     if(needle && !key.includes(needle)) continue;
-    const letter = needle ? '' : d[0][0].toLocaleUpperCase('ru');
-    if(!groups.has(letter)) groups.set(letter, []);
+    const group = needle ? '' : letter;
+    if(!groups.has(group)) groups.set(group, []);
     const field = needle && fields.find(field => field.key.includes(needle));
     const match = field?.label ? `${field.label}: ${field.value}` : '';
-    groups.get(letter).push(drugRow(d, {match, action:'refDrug'}));
+    groups.get(group).push(drugRow(d, {match, action:'refDrug'}));
     total++;
   }
   const html = total ? [...groups].map(([letter, rows]) =>
-    `<div class="ref-group">${letter ? `<h2 class="ref-letter">${esc(letter)}</h2>` : ''}<div class="ref-rows">${rows.join('')}</div></div>`
+    `<div class="ref-group">${letter ? `<h2 class="ref-letter" id="${refLetterId(letter)}" tabindex="-1">${esc(letter)}</h2>` : ''}<div class="ref-rows">${rows.join('')}</div></div>`
   ).join('') : '<p class="empty-text">Ничего не нашлось. Проверьте написание или поищите по группе.</p>';
-  return {total,html};
+  return {total,html,filtered:!!needle};
 }
 function viewReference(){
   setTop({back:'Меню'});
   const results = referenceResults(referenceQuery);
-  return `<div class="reference">
+  return `<div class="reference${results.filtered ? ' is-filtered' : ''}">
     <header class="page-head ref-heading"><h1>Справочник</h1></header>
     <div class="search ref-search">${ICON.search}<input class="input" id="refQuery" type="search" value="${esc(referenceQuery)}"
       placeholder="Название, латынь или группа" aria-label="Поиск по названию, латыни или фармакологической группе"
       autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="120" enterkeyhint="search">
       <button id="refClear" class="ref-clear" type="button" aria-label="Очистить поиск" data-act="refClear"${referenceQuery ? '' : ' hidden'}>${svgIcon('<path d="m6 6 12 12M18 6 6 18"/>')}</button>
     </div>
-    <p class="ref-count" id="refCount" role="status">${count(results.total)}</p>
+    <div class="ref-toolbar">
+      <p class="ref-count" id="refCount" role="status">${count(results.total)}</p>
+      <label class="ref-index" id="refIndex"${results.filtered ? ' hidden' : ''}>
+        <select id="refJump" aria-label="Перейти к букве">
+          <option value="">К букве</option>${REF_LETTERS.map(letter => `<option value="${refLetterId(letter)}">${esc(letter)}</option>`).join('')}
+        </select>${ICON.chevron}
+      </label>
+    </div>
     <div id="refList">${results.html}</div>
   </div>`;
 }
@@ -1784,6 +1794,8 @@ function updateReferenceSearch(query){
   $id('refList').innerHTML = results.html;
   $id('refCount').textContent = count(results.total);
   $id('refClear').hidden = !query;
+  $id('refIndex').hidden = results.filtered;
+  $id('refList').closest('.reference').classList.toggle('is-filtered', results.filtered);
   saveView();
 }
 function restoreReferenceScroll(){
@@ -3942,6 +3954,15 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('change', e => {
+  if(e.target.id==='refJump'){
+    const heading = $id(e.target.value);
+    e.target.value = '';
+    if(heading){
+      heading.focus({preventScroll:true});
+      heading.scrollIntoView({block:'start', behavior:'instant'});
+    }
+    return;
+  }
   if(e.target.id==='cardSpoilerSetting'){
     store.set(CARD_SPOILER_KEY, e.target.checked);
     if(mode==='groupCards'){
