@@ -1051,8 +1051,8 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 
 /* Главная и профиль */
 .has-main-tabs .app{min-height:100dvh;padding-bottom:calc(88px + var(--safe-b))}
-.profile-nav{position:fixed;z-index:12;bottom:0;left:0;right:0;max-width:480px;margin:auto;display:flex;gap:8px;padding:6px 16px calc(6px + var(--safe-b));border-top:1px solid var(--line);background:var(--card)}
-.profile-nav button{flex:1;min-height:48px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-weight:600}
+.profile-nav{position:fixed;z-index:12;bottom:0;left:0;right:0;max-width:480px;margin:auto;display:flex;gap:2px;padding:6px 4px calc(6px + var(--safe-b));border-top:1px solid var(--line);background:var(--card)}
+.profile-nav button{flex:1;min-width:0;min-height:48px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-weight:600}
 .profile-nav button[aria-current]{color:var(--ink);background:var(--inset)}
 .profile-nav svg{width:21px;height:21px}
 .profile-nav [aria-current] svg{color:var(--accent)}
@@ -1098,7 +1098,6 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 .profile-stats dt{font-size:13px;color:var(--muted)}
 
 /* Профиль и рейтинг */
-.profile-nav button{min-width:0}
 .study-panel{gap:10px;padding-bottom:8px}
 .study-panel .profile-stats{grid-template-columns:1fr;gap:0}
 .study-panel .profile-stats div{
@@ -1156,7 +1155,6 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 .rank-row .rank-avatar{width:32px;height:32px;margin:0;border:1px solid var(--line);color:var(--muted);font-size:11px}
 .rank-position{font-variant-numeric:tabular-nums;color:var(--muted)}
 .ranking-results [data-rank-more]{width:100%;margin-top:16px}
-@media(max-width:380px){.profile-nav button{flex-direction:column;gap:2px;font-size:12px}}
 
 .podium-member,.rank-row{position:relative}
 .rank-open{position:absolute;inset:0;z-index:1;width:100%;height:100%;border:0;border-radius:8px;background:transparent;cursor:pointer}

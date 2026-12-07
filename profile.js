@@ -14,7 +14,7 @@ function resolveProfileRoute(route){
 
 function profileNav(active){
   const tab = (route, label, path) => `<button type="button" data-act="go" data-mode="${route}"${active===route?' aria-current="page"':''}>${svgIcon(path)}<span>${label}</span></button>`;
-  return `<nav class="profile-nav" aria-label="Основные разделы">${tab('menu','Главная','<path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/>')}${tab('ranking','Рейтинг','<path d="M4 14h5v6H4zm5-5h6v11H9zm6 3h5v8h-5z"/><path d="m10 4 2-2 2 2"/>')}${tab('profile','Профиль','<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>')}</nav>`;
+  return `<nav class="profile-nav" aria-label="Основные разделы">${tab('menu','Главная','<path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/>')}${tab('favorites','Избранное','<path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9z"/>')}${tab('ranking','Рейтинг','<path d="M4 14h5v6H4zm5-5h6v11H9zm6 3h5v8h-5z"/><path d="m10 4 2-2 2 2"/>')}${tab('profile','Профиль','<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>')}</nav>`;
 }
 function profileAvatar(account){
   const initials = account.name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();

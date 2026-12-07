@@ -204,6 +204,43 @@ def offline_logout(browser, url):
     page.close()
 
 
+def favorites_navigation(browser, url):
+    page = open_app(browser, url)
+    page.set_viewport_size({"width": 320, "height": 640})
+    tab = page.get_by_role("navigation").get_by_role("button", name="Избранное", exact=True)
+    tab.click()
+    expect(tab).to_have_attribute("aria-current", "page")
+    expect(page.get_by_text("Нажмите звёздочку", exact=False)).to_be_visible()
+    assert page.locator(".profile-nav button").evaluate_all("""buttons => buttons.every(b => {
+      const label = b.querySelector('span').getBoundingClientRect();
+      const bounds = b.getBoundingClientRect();
+      return label.left >= bounds.left && label.right <= bounds.right && bounds.right <= innerWidth;
+    })""")
+    page.get_by_role("button", name="Главная", exact=True).click()
+    page.get_by_role("button", name="Карточки", exact=True).click()
+    expect(page.locator('[data-key="fav"]')).to_have_count(0)
+    page.get_by_role("button", name="Все карточки", exact=True).click()
+    page.get_by_role("button", name="Добавить в избранное").click()
+    page.locator("#backBtn").click()
+    page.locator("#backBtn").click()
+    tab.click()
+    expect(page.get_by_text("1 препарат", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Избранные тесты", exact=True).click()
+    for mode in ("favQuiz", "favWrite"):
+        page.locator(f'[data-act=openCollection][data-mode={mode}]').click()
+        expect(page.get_by_role("button", name="Убрать из избранного")).to_be_visible()
+        page.locator("#backBtn").click()
+    page.locator("#backBtn").click()
+    expect(tab).to_have_attribute("aria-current", "page")
+    page.get_by_role("button", name="Избранные карточки", exact=True).click()
+    page.reload()
+    page.get_by_role("button", name="Убрать из избранного").click()
+    page.get_by_role("button", name="Избранное", exact=True).click()
+    expect(page.get_by_text("Нажмите звёздочку", exact=False)).to_be_visible()
+    assert not page.errors, page.errors
+    page.close()
+
+
 def reference_navigation(browser, url):
     page = open_app(browser, url)
     page.get_by_role("button", name="Справочник", exact=True).click()
@@ -258,6 +295,7 @@ if __name__ == "__main__":
         ownership(browser,args.url)
         offline_logout(browser,args.url)
         print("PASS account switch and offline logout",flush=True)
+        favorites_navigation(browser,args.url)
         reference_navigation(browser,args.url)
         print("PASS reference search, details, browser history and scroll restoration",flush=True)
         browser.close()

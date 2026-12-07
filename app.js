@@ -666,7 +666,7 @@ const PARENT = {...PROFILE_PARENT, refDrug:'reference', ranking:'menu', study:'s
   semQuiz:'semMenu', semWrite:'semMenu', tests:'menu', semMenu:'tests', exam:'tests',
   quiz:'examQuiz', write:'examWrite', studyList:'examQuiz', writeBlockList:'examWrite', examQuiz:'exam', examWrite:'exam',
   cardsMenu:'menu', groupList:'cardsMenu',
-  favoriteTests:'tests', favQuiz:'favoriteTests', favWrite:'favoriteTests',
+  favorites:'menu', favoriteTests:'favorites', favQuiz:'favoriteTests', favWrite:'favoriteTests',
   myrx:'menu', myrxEdit:'myrx', myGroup:'tests', grpQuiz:'myGroup', grpWrite:'myGroup'};
 // Карточки возвращают к меню карточек, списку блоков или папке.
 let cardsBack = 'groupList';
@@ -947,7 +947,7 @@ function favoriteItems(){
 }
 let favSnap = null;
 function cardSet(k){
-  if(k==='fav') return {title:'Избранное', items:favSnap ??= favoriteItems()};
+  if(k==='fav') return {title:'Избранные карточки', items:favSnap ??= favoriteItems()};
   if(k==='all') return {title:'Все карточки', items:DB.slice(0,BASE_LEN)};
   if(typeof k==='string' && k.startsWith('g_')){ const id = k.slice(2); return {num:0, title:myGrpName(id), items:myGrpPool(id)}; }
   return BLOCKS[k];
@@ -980,7 +980,7 @@ function restoreView(v = objOf(store.get(KEYS.view))){
   if(okIdx(v.wbBlockIdx)) lastBlock.writeBlock = v.wbBlockIdx;
   if(okIdx(v.groupIdx)) lastBlock.groupCards = v.groupIdx;
   if(Number.isInteger(v.semIdx) && v.semIdx>=0 && v.semIdx<SEMESTERS.length) semIdx = v.semIdx;
-  cardsBack = v.cardsKey==='all' || v.cardsKey==='fav' ? 'cardsMenu' : v.cardsBack==='myGroup' ? 'myGroup' : 'groupList';
+  cardsBack = v.cardsKey==='fav' ? 'favorites' : v.cardsKey==='all' ? 'cardsMenu' : v.cardsBack==='myGroup' ? 'myGroup' : 'groupList';
   if(typeof v.grpId==='string') curGrp = v.grpId;
   grpBack = v.grpBack==='myrx' ? 'myrx' : 'tests';
   let m = LEGACY_PROFILE_ROUTES.has(v.mode) ? 'profile' : v.mode;
@@ -1569,7 +1569,6 @@ function viewTests(){
   return `<header class="page-head"><h1>Тесты</h1></header>
     <div class="rx-rows">
       ${exams}
-      ${row('data-act="go" data-mode="favoriteTests"', 'Избранные тесты', 'star')}
     </div>${myGrpMenuHtml()}`;
 }
 function viewCardsMenu(){
@@ -1579,12 +1578,20 @@ function viewCardsMenu(){
     <div class="rx-rows">
       ${rxRow('data-act="openCardSet" data-key="all"', 'Все карточки', 'book')}
       ${withReset('cardBlocks', rxRow('data-act="go" data-mode="groupList"', 'Карточки по блокам', 'book'))}
-      ${rxRow('data-act="openCardSet" data-key="fav"', 'Избранное', 'star')}
     </div>`;
+}
+function viewFavorites(){
+  setTop({});
+  const total = favoriteItems().length;
+  return `<header class="page-head"><h1>Избранное</h1>${total ? `<p>${count(total)}</p>` : ''}</header>
+    ${total ? `<div class="rx-rows">
+      ${rxRow('data-act="openCardSet" data-key="fav"', 'Избранные карточки', 'book')}
+      ${rxRow('data-act="go" data-mode="favoriteTests"', 'Избранные тесты', 'cad')}
+    </div>` : '<div class="empty"><p>Нажмите звёздочку на карточке или в тесте, чтобы добавить сюда первый препарат.</p></div>'}`;
 }
 function viewFavoriteTests(){
   const pool = favoriteItems();
-  setTop({back:'Тесты'});
+  setTop({back:'Избранное'});
   const format = (m, icon, label, desc) => {
     const progress = progressOf(loadSession(m));
     return tile({m, act:'openCollection', icon, title:label, desc, meta:chip(progress), reset:progress && 'Сбросить прогресс'});
@@ -1991,12 +1998,12 @@ function viewCards(){
   const b = cardSet(cards.block), n = b.items.length;
   if(!n){
     const fav = cards.block==='fav';
-    setTop({back: fav ? 'Карточки' : 'Мои рецепты', title:b.title});
+    setTop({back: fav ? 'Избранное' : 'Мои рецепты', title:b.title});
     return `<div class="empty"><p>${fav ? 'В избранном пока пусто. Нажмите ☆ на карточке препарата.' : 'Здесь пока нет рецептов.'}</p></div>`;
   }
   cards.pos = Math.min(Math.max(cards.pos, 0), n-1);
   const d = b.items[cards.pos];
-  setTop({back: cardsBack==='groupList' ? 'Блоки' : cardsBack==='myGroup' ? myGrpName(curGrp) : 'Карточки', title: cardsBack==='groupList' ? `Блок ${b.num}` : b.title, count:`${cards.pos+1} / ${n}`, progress:(cards.pos+1)/n});
+  setTop({back: cardsBack==='favorites' ? 'Избранное' : cardsBack==='groupList' ? 'Блоки' : cardsBack==='myGroup' ? myGrpName(curGrp) : 'Карточки', title: cardsBack==='groupList' ? `Блок ${b.num}` : b.title, count:`${cards.pos+1} / ${n}`, progress:(cards.pos+1)/n});
   const tag = `<div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>`;
   const mine = MY_SET.has(d) && MY_ACTIVE.find(m => m.d===d);
   const info = mine
@@ -3333,7 +3340,7 @@ function myrxCopyText(text){
   });
 }
 
-const VIEWS = {ranking:viewRanking, ...Object.fromEntries(Object.keys(PROFILE_PARENT).map(id => [id, viewProfile])), tests: viewTests, cardsMenu:viewCardsMenu, favoriteTests:viewFavoriteTests, semMenu: viewSemMenu, myGroup: viewMyGroup, myrx: viewMyList, myrxEdit: viewMyEdit, menu: viewMenu, exam: viewExam, examQuiz: viewExamScope, examWrite: viewExamScope, mistakes: viewMistakes, reference: viewReference, refDrug: viewReferenceDrug, groupCards: viewCards,
+const VIEWS = {ranking:viewRanking, ...Object.fromEntries(Object.keys(PROFILE_PARENT).map(id => [id, viewProfile])), tests: viewTests, cardsMenu:viewCardsMenu, favorites:viewFavorites, favoriteTests:viewFavoriteTests, semMenu: viewSemMenu, myGroup: viewMyGroup, myrx: viewMyList, myrxEdit: viewMyEdit, menu: viewMenu, exam: viewExam, examQuiz: viewExamScope, examWrite: viewExamScope, mistakes: viewMistakes, reference: viewReference, refDrug: viewReferenceDrug, groupCards: viewCards,
   howto: viewHowTo};
 
 // Плавный подъём к началу страницы (около полсекунды, с замедлением к концу)
@@ -3460,7 +3467,7 @@ function draw(){
   const firstDraw = lastScreenId === '';
   if(view.querySelector('#rankingResults')) rankAvatarObserver?.disconnect();
   view.innerHTML = (VIEWS[mode] || (LISTS[mode] ? viewList : viewSession))();
-  const hasTabs = mode==='menu' || mode==='profile' || mode==='ranking';
+  const hasTabs = mode==='menu' || mode==='favorites' || mode==='profile' || mode==='ranking';
   document.body.classList.toggle('has-main-tabs', hasTabs);
   if(hasTabs) view.insertAdjacentHTML('beforeend', profileNav(mode));
   fitOpts();
@@ -3639,7 +3646,7 @@ const ACTIONS = {
   openSemTest: el => { semIdx = +el.dataset.i || 0; go('semMenu'); },
   openSem: el => startSemTest(+el.dataset.i || 0, el.dataset.mode==='semWrite' ? 'semWrite' : 'semQuiz'),
   open: el => { if(el.dataset.mode==='groupCards') cardsBack = mode; openBlock(el.dataset.mode, +el.dataset.i); },
-  openCardSet: el => { favSnap = null; cardsBack = 'cardsMenu'; openBlock('groupCards', el.dataset.key); },
+  openCardSet: el => { favSnap = null; cardsBack = mode; openBlock('groupCards', el.dataset.key); },
   openCollection: el => openCollection(el.dataset.mode),
   fav: el => {   // звёздочка на карточке: обновляем кнопку на месте, без перерисовки карточки
     const d = DB[+el.dataset.d];
@@ -4290,7 +4297,7 @@ const TOURS = {
   ]},
   session: {key:'pharma_tour_session_v1', scope:'.drug .fav-btn', steps:[
     {t:'Листайте вопросы', x:'Смахните влево, чтобы перейти дальше. Если не нажали «Проверить», вопрос останется пропущенным. Смахните вправо, чтобы вернуться. Подсказки тоже можно листать свайпом.'},
-    {sel:'.drug .fav-btn', t:'Сохраните препарат', x:'Нажмите звёздочку у названия. Препарат появится в «Избранном» в разделе «Карточки» и в «Избранных тестах». Повторное нажатие уберёт его из списка.'}
+    {sel:'.drug .fav-btn', t:'Сохраните препарат', x:'Нажмите звёздочку у названия. Откройте «Избранное» на нижней панели, чтобы повторить отмеченные препараты в карточках или тестах. Повторное нажатие уберёт его из списка.'}
   ]}
 };
 const TOURS_OLD_KEYS = ['pharma_tour_v1', 'pharma_tour_quiz_v1'];   // ключи прежнего единого обучения
