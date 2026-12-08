@@ -1118,7 +1118,6 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 .rank-identity{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .rank-identity:empty{display:none}
 .rank-identity .profile-avatar{width:28px;height:28px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11px}
-.ranking-results[data-rank-cached="true"] .rank-podium .rank-avatar{margin-bottom:12px}
 .ranking-results h2{font:700 18px var(--display);margin:0 0 7px}
 .ranking-results>p{margin:0 0 16px;font-size:14px}
 .ranking-results [role=status]:empty,.ranking-results [hidden]{display:none}

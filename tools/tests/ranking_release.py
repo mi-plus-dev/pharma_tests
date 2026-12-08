@@ -27,6 +27,7 @@ def ranking(browser, url, legacy):
     page.route("**/profile-config.js", lambda route: route.fulfill(content_type="text/javascript",
                body="const profileServer={url:location.origin,publishableKey:'sb_publishable_test'};"))
     calls = []
+    member_requests = []
     size = 10
     unavailable = False
     photo = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='red'/%3E%3C/svg%3E"
@@ -44,6 +45,7 @@ def ranking(browser, url, legacy):
                 return route.fulfill(status=503, json={})
             return route.fulfill(json=f"{args['metric']}-{size}")
         if name == "study_leaderboard_members":
+            member_requests.append(args["metric"])
             if unavailable:
                 return route.fulfill(status=503, json={})
             rows = [{"member_id": str(i), "display_name": f"Участник {i}", "score": 10-i} for i in range(size)]
@@ -61,15 +63,22 @@ def ranking(browser, url, legacy):
     page.goto(url)
     page.get_by_role("button", name="Продолжить без профиля").click()
     page.get_by_role("button", name="Рейтинг", exact=True).click()
-    deadline = time.monotonic() + 8
-    while len(page.evaluate("async()=> (await rankSnapshot('recipes')).places")) != size:
-        assert time.monotonic() < deadline, calls
-        page.wait_for_timeout(50)
+    def wait_snapshot(metric, predicate):
+        deadline = time.monotonic() + 8
+        while not predicate(page.evaluate("metric=>rankSnapshot(metric)", metric)):
+            assert time.monotonic() < deadline, calls
+            page.wait_for_timeout(50)
+
+    wait_snapshot("recipes", lambda snapshot: len(snapshot["places"]) == size)
     expect(page.locator(".place-1 img")).to_have_count(1)
     assert calls.count("study_member_avatars") == 1
     assert calls.count("study_member_profile") == (10 if legacy else 0), (legacy, calls)
     saved = page.evaluate("async()=> (await rankSnapshot('recipes')).places")
-    assert saved == [{"place": i+1, "avatar": photo if i == 0 else ""} for i in range(size)]
+    for i, entry in enumerate(saved):
+        expected = {"place": i+1, "avatar": photo if i == 0 else ""}
+        if i < 3:
+            expected.update(member_id=str(i), display_name=f"Участник {i}", score=10-i)
+        assert entry == expected
     before = len(calls)
     size = 2
     page.get_by_role("button", name="Серия", exact=True).click()
@@ -114,11 +123,44 @@ def ranking(browser, url, legacy):
     page.wait_for_function("!!document.getElementById('rankingResults').rankRetry")
     expect(page.locator(".rank-avatar")).to_have_count(10)
     expect(page.locator(".rank-name")).to_have_count(10)
+    page.reload()
+    expect(page.locator("[data-rank-status]")).to_have_text("Последние сохранённые места.")
+    expect(page.locator(".rank-avatar")).to_have_count(10)
+    expect(page.locator(".rank-podium .rank-name")).to_have_text(["Участник 0","Участник 1","Участник 2"])
+    expect(page.locator(".rank-podium .rank-score")).to_have_text(["10 рецептов","9 рецептов","8 рецептов"])
+    expect(page.locator(".place-1 img")).to_have_count(1)
+    expect(page.locator(".place-2 .rank-avatar")).to_have_text("У1")
+    expect(page.locator(".rank-list .rank-name, .rank-list .rank-score")).to_have_count(0)
     if not legacy:
+        size = 10
+        unavailable = False
+        page.evaluate("""() => {
+          window.savedLeader=document.querySelector('.place-1 .rank-open');
+          savedLeader.focus();
+          window.dispatchEvent(new Event('online'));
+        }""")
+        expect(page.locator(".rank-name")).to_have_count(10)
+        assert page.evaluate("savedLeader===document.activeElement && savedLeader.isConnected")
+        # Migrate the photo-only snapshot even when the version on the server is identical.
+        page.evaluate("""async() => {
+          const snap=await rankSnapshot('recipes'), db=await openRankDatabase();
+          const tx=db.transaction('snapshots','readwrite');
+          tx.objectStore('snapshots').put({version:snap.version,places:snap.places.map(({place,avatar})=>({place,avatar}))},rankCacheKey('recipes'));
+          await new Promise(resolve=>tx.oncomplete=resolve);
+        }""")
         page.reload()
-        expect(page.locator("[data-rank-status]")).to_have_text("Последние сохранённые места.")
-        expect(page.locator(".rank-avatar")).to_have_count(10)
-        expect(page.locator(".rank-name, .rank-score, .rank-open")).to_have_count(0)
+        wait_snapshot("recipes", lambda snap: snap.get("format") == 2 and snap["places"][0]["display_name"] == "Участник 0")
+        # A complete cached podium should need only the version RPC on cold start.
+        size = 3
+        page.get_by_role("button", name="Ошибки", exact=True).click()
+        wait_snapshot("mistakes", lambda snap: snap["version"] == "mistakes-3" and len(snap["places"]) == 3)
+        before = member_requests.count("mistakes")
+        page.reload()
+        # The default metric after reload is recipes; restore the metric under test.
+        page.get_by_role("button", name="Ошибки", exact=True).click()
+        page.wait_for_function("document.querySelector('.place-3 .rank-name') && !document.getElementById('rankingResults').rankPending")
+        expect(page.locator(".place-2 .rank-avatar")).to_have_text("У1")
+        assert member_requests.count("mistakes") == before
     page.close()
 
 
