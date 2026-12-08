@@ -6,7 +6,7 @@ const LEGACY_PROFILE_ROUTES = new Set(['profileConfirm','profileForgot','profile
 
 function resolveProfileRoute(route){
   if(LEGACY_PROFILE_ROUTES.has(route)) route = 'profile';
-  if(!hasOwn(PROFILE_PARENT, route) || (profileAuth.remote && profileAuth.status!=='ready' && !profileAuth.current())) return route;
+  if(!hasOwn(PROFILE_PARENT, route) || (profileAuth.remote && studyOwner() && profileAuth.status!=='ready' && !profileAuth.current())) return route;
   const account=profileAuth.current();
   if(account) return route==='profileEdit' && (!profileAuth.remote || hasOwn(account,'nick')) ? route : 'profile';
   return route === 'profileEdit' ? 'profile' : route;
@@ -49,8 +49,8 @@ function viewProfile(){
   const welcome=mode==='profileWelcome' || mode==='profileWelcomeLogin';
   const route=mode==='profileWelcome' ? 'profileRegister' : mode==='profileWelcomeLogin' ? 'profile' : mode;
   const account = profileAuth.current();
-  if(remote && profileAuth.status==='idle' && (!welcome || studyOwner())) profileAuth.load();
-  if(remote && !account && profileAuth.status!=='ready' && (!welcome || studyOwner())){
+  if(remote && profileAuth.status==='idle' && studyOwner()) profileAuth.load();
+  if(remote && !account && profileAuth.status!=='ready' && studyOwner()){
     setTop({back:'Главная'});
     return `<header class="page-head"><h1>Профиль</h1></header>${themePicker}<section class="profile-panel">${profileAuth.status==='error'
       ? `<p role="alert">${esc(profileAuth.loadError)}</p><button type="button" class="btn btn-primary" data-profile-action="retry">Повторить</button>`
@@ -89,8 +89,6 @@ function viewProfile(){
   if(!account) return form('Профиль',remote?'Войдите с почтой и паролем. Учиться можно и без профиля.':'Вход по почте в этом браузере. Учиться можно и без профиля.',
     email+password(false),'Войти',profileLink('profileRegister','Создать профиль')) + studyPanel() + tourAction;
   return `<header class="page-head"><h1>Профиль</h1></header>
-    ${remote && profileAuth.status==='loading' ? '<div class="refresh-toast" data-profile-refresh role="status">Проверяем обновления…</div>' : ''}
-    ${remote && profileAuth.status==='error' ? '<p role="status" data-profile-refresh>Показан сохранённый профиль. <button class="profile-link" data-profile-action="retry">Повторить</button></p>' : ''}
     ${themePicker}<section class="profile-panel"><div class="profile-identity">${profileAvatar(account)}<div><h2>${esc(account.name)}</h2>
     ${account.nick?`<p>@${esc(account.nick)}</p>`:''}<p>${esc(account.email)}</p></div></div>
     ${profileBio(account.bio)}
@@ -214,10 +212,7 @@ document.addEventListener('click', async event=>{
   }finally{ button.disabled=false; }
 });
 addEventListener('profile-session-change', event=>{
-  if(event.detail?.unchanged && mode==='profile' && view.querySelector('.profile-identity')){
-    view.querySelector('[data-profile-refresh]')?.remove();
-    return;
-  }
+  if(event.detail?.unchanged) return;
   const editing=view.querySelector('[data-profile-form="profileEdit"]');
   if(editing && profileAuth.remote && editing.dataset.owner===studyOwner()) return;
   if(hasOwn(PROFILE_PARENT,mode)) render();

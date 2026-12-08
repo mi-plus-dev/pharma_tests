@@ -3596,7 +3596,7 @@ function askConfirm(title, text, ok, fn){
 /* ========================= События ========================= */
 const ACTIONS = {
   up: () => go(parentOf(mode)),
-  go: el => go(el.dataset.mode),
+  go: el => { if(el.dataset.mode!==mode) go(el.dataset.mode); },
   ins: el => {                                           // быстрая вставка единицы в поле дозировки
     const inp = $id('f-dose'); if(!inp) return;
     const add = el.dataset.ins, pre = (add === '%' || /[\s(]$/.test(inp.value.slice(0, inp.selectionStart ?? inp.value.length)) || !inp.value) ? '' : ' ';

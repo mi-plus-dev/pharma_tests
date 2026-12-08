@@ -100,9 +100,10 @@ function createCloudProfileAuth(config){
     if(current!==generation) return;
     if(session && store.get(sessionKey)?.user?.id!==session.user.id) return;
     account=next; status='ready'; loadError='';
-    if(!next || next!==cached) cacheIdentity(next);
+    const unchanged=!!cached && !!next && ['id','name','nick','avatar','bio','email'].every(key=>cached[key]===next[key]);
+    if(!unchanged || cached.profile_version!==next.profile_version) cacheIdentity(next);
     if(session && !next) throw new Error('Профиль не найден. Проверьте настройку базы данных.');
-    return !!next && next===cached;
+    return unchanged;
   }
   async function load(){
     if(status==='loading') return;
@@ -114,7 +115,7 @@ function createCloudProfileAuth(config){
       const auth=await client();
       unchanged=await setAccount(data(await auth.getSession()).session,current);
     }catch(error){
-      if(current===generation){ status='error'; loadError=error.message; }
+      if(current===generation){ status='error'; loadError=error.message; unchanged=!!currentAccount(); }
     }
     if(current===generation) window.dispatchEvent(new CustomEvent('profile-session-change',{detail:{unchanged}}));
   }

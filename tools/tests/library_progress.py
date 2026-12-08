@@ -178,13 +178,22 @@ def offline_logout(browser, url):
       go('profile');
     }""")
     expect(page.get_by_role("heading", name="Учебный профиль")).to_be_visible()
-    expect(page.locator("#studyPanel small")).to_contain_text("Последние данные с сервера")
+    expect(page.get_by_text("Синхронизация…")).to_have_count(0)
     expect(page.locator("#studyPanel dd").first).to_have_text("13")
     requests.clear()
     page.reload()
     expect(page.get_by_role("heading", name="Учебный профиль")).to_be_visible()
     page.wait_for_function("profileAuth.status === 'ready'")
     assert requests == ["version"], requests
+    page.evaluate("""() => {
+      window.profileIdentity=view.querySelector('.profile-identity');
+      window.statsValues=[...view.querySelectorAll('#studyPanel dd')];
+    }""")
+    page.route("**/rest/v1/rpc/my_study_stats", lambda route: route.fulfill(json=[{"recipes":13,"mistakes":1}]))
+    page.evaluate("window.dispatchEvent(new Event('online'))")
+    page.wait_for_function("profileAuth.status==='ready' && !document.getElementById('studyPanel').refreshing")
+    assert page.evaluate("profileIdentity.isConnected && statsValues.every(value=>value.isConnected)")
+    expect(page.get_by_text("Проверяем обновления…")).to_have_count(0)
     profile.update(name="Новое имя",profile_version="2")
     requests.clear()
     page.reload()
@@ -193,7 +202,8 @@ def offline_logout(browser, url):
     page.route("**/rest/v1/profiles?*", lambda route: route.abort())
     page.reload()
     expect(page.get_by_role("heading", name="Новое имя")).to_be_visible()
-    expect(page.get_by_text("Показан сохранённый профиль.",exact=False)).to_be_visible()
+    page.wait_for_function("profileAuth.status==='error'")
+    expect(page.get_by_role("heading", name="Новое имя")).to_be_visible()
     page.get_by_role("button", name="Выйти из профиля").click()
     expect(page.get_by_role("button", name="Войти",exact=True)).to_be_visible()
     expect(page.get_by_text("Вы вышли на этом устройстве.",exact=False)).to_be_visible()

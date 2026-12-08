@@ -114,30 +114,31 @@ function studyPanel(){
   const cached=remote && store.get(cacheKey);
   const legacy=remote && store.get('pharma_totals_v2:'+namespace);
   const displayed={...(cached || legacy || local),streak:Math.max(cached?.streak || 0,local.streak)};
-  if(remote) queueMicrotask(async()=>{
-    const panel=document.getElementById('studyPanel');
-    if(!panel) return;
-    try{
-      await syncStudy(owner);
-      const [[stats],versioned]=await Promise.all([
-        profileAuth.studyRpc('my_study_stats',{},owner),hasRemoteAnswerStreak()
-      ]);
-      const totals={recipes:stats?.recipes || 0,mistakes:stats?.mistakes || 0,
-        streak:versioned ? (Number(stats?.streak) || 0) : local.streak};
-      store.set(cacheKey,totals);
-      if(panel.isConnected && owner===studyOwner()){
-        panel.querySelector('dl').innerHTML=statsGrid(totals);
-        panel.querySelector('small').textContent='';
-      }
-    }catch{
-      if(panel.isConnected && owner===studyOwner()){
-        panel.querySelector('small').textContent=(cached || legacy) ? 'Последние данные с сервера · нет связи' : 'На этом устройстве · нет связи с рейтингом';
-      }
-    }
-  });
+  if(remote) queueMicrotask(refreshStudyPanel);
   return `<section class="profile-panel study-panel" id="studyPanel"><h2>Статистика обучения</h2>
-    <dl class="profile-stats">${statsGrid(displayed)}</dl>
-    <small role="status">${remote?'Синхронизация…':''}</small></section>`;
+    <dl class="profile-stats">${statsGrid(displayed)}</dl></section>`;
+}
+async function refreshStudyPanel(){
+  const panel=document.getElementById('studyPanel'), owner=studyOwner();
+  if(!panel || !owner || !profileAuth.remote || panel.refreshing || !navigator.onLine) return;
+  panel.refreshing=true;
+  try{
+    await syncStudy(owner);
+    const [[stats],versioned]=await Promise.all([
+      profileAuth.studyRpc('my_study_stats',{},owner),hasRemoteAnswerStreak()
+    ]);
+    if(!panel.isConnected || owner!==studyOwner()) return;
+    const totals={recipes:stats?.recipes || 0,mistakes:stats?.mistakes || 0,
+      streak:versioned ? (Number(stats?.streak) || 0) : summarizeStudy(studyRecords(owner)).streak};
+    const key='pharma_totals_v3:'+studyNamespace(owner), cached=store.get(key);
+    const metrics=Object.keys(STUDY_METRICS);
+    if(metrics.some(metric=>cached?.[metric]!==totals[metric])) store.set(key,totals);
+    panel.querySelectorAll('dd').forEach((value,i)=>{
+      const text=metricNumber(totals[metrics[i]]);
+      if(value.textContent!==text) value.textContent=text;
+    });
+  }catch{ /* Сохранённая статистика остаётся на экране до следующей синхронизации. */ }
+  finally{ panel.refreshing=false; }
 }
 function publicLabel(value){
   return /[^\s@]+@[^\s@]+/.test(value || '') ? '' : String(value || '').trim();
@@ -220,13 +221,11 @@ function rankIdentity(){
 }
 function refreshRankIdentity(){
   const identity=document.querySelector('[data-rank-identity]');
-  if(identity) identity.innerHTML=rankIdentity();
-}
-function rankRefresh(container,message,checking=false){
-  const status=container.querySelector('[data-rank-refresh]');
-  status.classList.toggle('refresh-toast',checking);
-  status.hidden=!message;
-  status.querySelector('span').textContent=message;
+  if(!identity) return;
+  const container=document.getElementById('rankingResults');
+  if(container && container.rankOwner!==studyOwner()){ render(); return; }
+  const html=rankIdentity();
+  if(identity.rankMarkup!==html){ identity.innerHTML=html; identity.rankMarkup=html; }
 }
 const rankAvatarLoads=new WeakMap();
 const rankAvatarObserver=typeof IntersectionObserver==='function' ? new IntersectionObserver(entries=>{
@@ -264,7 +263,7 @@ function loadRankPhotos(rows){
 async function showRankAvatar(target,readPhoto){
   try{
     const src=await readPhoto();
-    if(!target.isConnected || !src) return;
+    if(!target.isConnected || !src || target.firstElementChild?.getAttribute('src')===src) return;
     const photo=new Image();
     photo.alt='';
     photo.src=src;
@@ -272,7 +271,7 @@ async function showRankAvatar(target,readPhoto){
     if(target.isConnected) target.replaceChildren(photo);
   }catch{ /* Инициалы остаются, если фото не загрузилось. */ }
 }
-function bindRankMember(element,row,metric,batch){
+function bindRankMember(element,row,metric,batch,photosById){
   let profileRequest;
   const readProfile=()=>profileRequest ??= row.profile ? Promise.resolve(row.profile) :
     profileAuth.studyRpc('study_member_profile',{member:row.member_id}).then(rows=>rows[0]).catch(error=>{
@@ -282,31 +281,38 @@ function bindRankMember(element,row,metric,batch){
   const readPhoto=async()=>{
     if(row.profile) return row.profile.avatar;
     if(!row.member_id) return '';
+    if(photosById?.has(row.member_id)) return photosById.get(row.member_id);
     const cached=cachedRankPhoto(row.member_id);
     if(cached!==undefined) return cached;
     const photos=await batch;
     if(photos) return photos.get(row.member_id) || '';
     return rememberRankPhoto(row.member_id,(await readProfile())?.avatar || '');
   };
+  const photo=async()=>{
+    const src=await readPhoto();
+    if(row.member_id) photosById?.set(row.member_id,src);
+    return src;
+  };
   element.querySelector('.rank-open').addEventListener('click',()=>openRankProfile(row,metric,readProfile));
   if(row.profile || row.member_id){
     const avatar=element.querySelector('.rank-avatar');
     if(rankAvatarObserver){
-      rankAvatarLoads.set(avatar,()=>showRankAvatar(avatar,readPhoto));
+      rankAvatarLoads.set(avatar,()=>showRankAvatar(avatar,photo));
       rankAvatarObserver.observe(avatar);
-    }else showRankAvatar(avatar,readPhoto);
+    }else showRankAvatar(avatar,photo);
   }
-  return readPhoto;
+  return photo;
 }
-function rankMember(row,placement,metric){
+function rankInitials(row){
+  return (publicLabel(row.display_name) || 'Участник').split(/\s+/u).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase();
+}
+function rankMember(row,placement,metric,photosById){
   const podium=placement<=3;
   const className=podium?'podium-member place-'+placement:'rank-row';
   const cached=row.cached;
   const name=publicLabel(row.display_name) || 'Участник';
-  const initials=name.split(/\s+/u).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase();
-  const picture=cached
-    ? (row.avatar ? `<img src="${esc(row.avatar)}" alt="">` : '')
-    : esc(initials);
+  const photo=cached ? row.avatar : row.profile?.avatar ?? photosById?.get(row.member_id) ?? cachedRankPhoto(row.member_id);
+  const picture=photo ? `<img src="${esc(photo)}" alt="">` : cached ? '' : esc(rankInitials(row));
   const avatar=`<span class="rank-avatar" aria-hidden="true">${picture}</span>`;
   const identity=cached ? '' : `<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
   const unit=metric==='streak' ? plural(row.score,'ответ','ответа','ответов') :
@@ -338,31 +344,27 @@ async function openRankProfile(row,metric,readProfile){
       ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div>${profileBio(account.bio)}<dl class="profile-stats">${statsGrid(account,versioned ? undefined : ['recipes','mistakes'])}</dl>`;
   }catch{ if(body.isConnected) body.textContent='Не удалось загрузить профиль. Откройте его ещё раз.'; }
 }
-function insertRankMember(container,row,place,metric,batch){
+function insertRankMember(container,row,place,metric,batch,photosById){
   const target=container.querySelector(place<=3 ? '.rank-podium' : '.rank-list');
-  target.insertAdjacentHTML('beforeend',rankMember(row,place,metric));
-  if(!row.cached) return bindRankMember(target.lastElementChild,row,metric,batch);
+  target.insertAdjacentHTML('beforeend',rankMember(row,place,metric,photosById));
+  if(!row.cached) return bindRankMember(target.lastElementChild,row,metric,batch,photosById);
 }
 const rankPages=new Map();
 let rankVersionAvailable=true;
 async function startRanking(container,metric){
   rankAvatarObserver?.disconnect();
+  container.rankOwner=studyOwner();
   if(profileAuth.remote){
-    const snapshot=await rankSnapshot(metric);
-    const {places}=snapshot;
-    if(!container.isConnected) return;
-    container.rankSnapshot=snapshot;
     const previous=rankPages.get(metric);
-    if(previous && previous.owner===studyOwner() && navigator.onLine){
-      const photos=new Map();
-      if(previous.version===snapshot.version){
-        places.forEach(({place,avatar})=>photos.set(previous.rows[place-1]?.member_id,avatar));
-      }
-      previous.rows.slice(0,20).forEach((row,i)=>insertRankMember(container,row,i+1,metric,photos));
+    if(previous && previous.owner===studyOwner()){
+      paintRankPage(container,metric,previous,0);
     }else{
-      for(const {place,avatar} of places) insertRankMember(container,{avatar,cached:true},place,metric);
+      const snapshot=await rankSnapshot(metric);
+      if(!container.isConnected) return;
+      container.rankSnapshot=snapshot;
+      for(const {place,avatar} of snapshot.places) insertRankMember(container,{avatar,cached:true},place,metric);
+      if(snapshot.places.length) container.dataset.rankCached='true';
     }
-    container.dataset.rankCached=places.length ? 'true' : 'false';
     if(studyOwner() && !profileAuth.rankingIdentity() && profileAuth.status==='idle' && navigator.onLine){
       profileAuth.load();
     }
@@ -370,23 +372,25 @@ async function startRanking(container,metric){
   await loadRanking(container,metric);
 }
 async function loadRanking(container,metric,offset=0,retryDelay=5000){
-  const status=container.querySelector('[data-rank-status]'), more=container.querySelector('[data-rank-more]');
-  const remote=profileAuth.remote, initial=offset===0, cached=container.dataset.rankCached==='true';
-  more.hidden=true;
-  status.textContent=initial ? '' : 'Загружаем ещё…';
-  if(initial && remote){
-    if(!navigator.onLine){
-      rankRefresh(container,cached ? 'Последние сохранённые места. Ждём подключения к интернету…' : 'Ждём подключения к интернету…');
-      return;
-    }
-    rankRefresh(container,'Обновляем рейтинг…',true);
+  if(container.rankPending){
+    if(offset) container.rankNext=offset;
+    return;
   }
+  const status=container.querySelector('[data-rank-status]'), more=container.querySelector('[data-rank-more]');
+  const remote=profileAuth.remote, initial=offset===0;
+  if(initial && remote && !navigator.onLine){
+    showUnavailableRanking(container);
+    return;
+  }
+  clearTimeout(container.rankRetry);
+  container.rankPending=true;
+  if(!initial){ more.disabled=true; status.textContent='Загружаем ещё…'; }
   try{
     let rows,version=null;
     const owner=studyOwner();
     if(remote){
       if(metric==='streak' && !await hasRemoteAnswerStreak()){
-        rankRefresh(container,'');
+        if(container.rankPage || container.dataset.rankCached) return;
         status.textContent='Рейтинг серий появится после обновления сервера.';
         return;
       }
@@ -396,63 +400,104 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
         if(version===null) rankVersionAvailable=false;
       }
       if(!container.isConnected || owner!==studyOwner()) return;
-      const previous=rankPages.get(metric);
-      if(version && previous?.version===version && previous.owner===owner){
-        rows=previous.rows;
-      }else{
-        const args={metric,start_at:offset};
-        rows=await profileAuth.studyRpc('study_leaderboard_members',args) ?? await profileAuth.studyRpc('study_leaderboard',args);
-        if(!container.isConnected || owner!==studyOwner()) return;
-        if(initial) rankPages.set(metric,{owner,rows,version});
+      const previous=container.rankPage;
+      if(initial && version && previous?.version===version && previous.owner===owner) return;
+      const args={metric,start_at:offset};
+      rows=await profileAuth.studyRpc('study_leaderboard_members',args) ?? await profileAuth.studyRpc('study_leaderboard',args);
+      if(!container.isConnected || owner!==studyOwner()) return;
+      if(initial && !version && previous?.owner===owner && JSON.stringify(rows)===JSON.stringify(previous.rows)){
+        await refreshLegacyRankPhotos(container,metric,previous);
+        return;
       }
     }else rows=localLeaders(metric).slice(offset,offset+21);
     if(!container.isConnected) return;
-    if(initial){
-      container.querySelector('.rank-podium').replaceChildren();
-      container.querySelector('.rank-list').replaceChildren();
-      delete container.dataset.rankCached;
-      rankRefresh(container,'');
-    }
-    const page=rows.slice(0,20);
-    const snapshot=container.rankSnapshot;
-    if(initial && version){
-      for(const [i,row] of page.slice(0,rankCacheLimit).entries()){
-        if(!row.member_id) continue;
-        if(snapshot?.version===version && snapshot.places[i]) rememberRankPhoto(row.member_id,snapshot.places[i].avatar);
-        else rankPhotos.delete(row.member_id);
-      }
-    }
-    const batch=initial && remote ? loadRankPhotos(page.slice(0,rankCacheLimit)) : null;
-    const readers=page.map((row,i)=>insertRankMember(container,row,offset+i+1,metric,i<rankCacheLimit ? batch : null));
-    if(initial && remote && (!version || snapshot?.version!==version)) saveRankCache(metric,readers.slice(0,rankCacheLimit),version);
-    status.textContent=rows.length || offset ? '' : 'Пока нет результатов по этому показателю.';
-    more.hidden=rows.length<=20;
-    more.dataset.offset=String(offset+20);
-    more.textContent='Показать ещё';
+    const page={owner,rows,version,photos:new Map()};
+    if(initial && remote) rankPages.set(metric,page);
+    const readers=paintRankPage(container,metric,page,offset,true);
+    if(initial && remote && (!version || container.rankSnapshot?.version!==version))
+      saveRankCache(metric,readers.slice(0,rankCacheLimit),version);
   }catch{
-    if(!container.isConnected) return;
+    if(!container.isConnected || container.rankOwner!==studyOwner()) return;
     if(initial && remote){
-      rankRefresh(container,cached ? 'Последние сохранённые места. Ждём ответа сервера…' : 'Ждём ответа сервера…');
-      setTimeout(()=>{
+      showUnavailableRanking(container);
+      container.rankRetry=setTimeout(()=>{
         if(container.isConnected) loadRanking(container,metric,0,Math.min(retryDelay*2,60000));
       },retryDelay);
       return;
     }
     status.textContent='Не удалось загрузить рейтинг.';
     more.hidden=false; more.textContent='Повторить'; more.dataset.offset=String(offset);
+  }finally{
+    container.rankPending=false; more.disabled=false;
+    const next=container.rankNext;
+    delete container.rankNext;
+    if(next && container.isConnected && !more.hidden && Number(more.dataset.offset)===next) loadRanking(container,metric,next);
   }
+}
+async function refreshLegacyRankPhotos(container,metric,page){
+  const first=page.rows.slice(0,rankCacheLimit);
+  const stale=first.filter(row=>row.member_id && cachedRankPhoto(row.member_id)===undefined);
+  if(!stale.length) return;
+  const batch=await loadRankPhotos(stale);
+  let changed=false;
+  for(const row of stale){
+    if(!container.isConnected || page.owner!==studyOwner()) return;
+    const src=batch ? batch.get(row.member_id) || '' : rememberRankPhoto(row.member_id,
+      (await profileAuth.studyRpc('study_member_profile',{member:row.member_id}))[0]?.avatar || '');
+    if(!container.isConnected || page.owner!==studyOwner()) return;
+    if(src===page.photos.get(row.member_id)) continue;
+    page.photos.set(row.member_id,src);
+    const avatar=container.querySelectorAll('.rank-avatar')[first.indexOf(row)];
+    if(src) await showRankAvatar(avatar,()=>src);
+    else avatar.textContent=rankInitials(row);
+    changed=true;
+  }
+  if(changed) saveRankCache(metric,first.map(row=>()=>page.photos.get(row.member_id)),null);
+}
+function showUnavailableRanking(container){
+  if(container.rankPage) return;
+  container.querySelector('[data-rank-status]').textContent=container.dataset.rankCached
+    ? 'Последние сохранённые места.' : 'Рейтинг пока недоступен.';
+}
+function paintRankPage(container,metric,result,offset,fromServer=false){
+  const {rows,version}=result, page=rows.slice(0,20);
+  const initial=offset===0, snapshot=container.rankSnapshot;
+  if(initial){
+    container.rankPage=result;
+    container.querySelector('.rank-podium').replaceChildren();
+    container.querySelector('.rank-list').replaceChildren();
+    delete container.dataset.rankCached;
+  }
+  if(initial && fromServer && version){
+    for(const [i,row] of page.slice(0,rankCacheLimit).entries()){
+      if(!row.member_id) continue;
+      if(snapshot?.version===version && snapshot.places[i]) rememberRankPhoto(row.member_id,snapshot.places[i].avatar);
+      else rankPhotos.delete(row.member_id);
+    }
+  }
+  const batch=initial && fromServer && profileAuth.remote ? loadRankPhotos(page.slice(0,rankCacheLimit)) : null;
+  const readers=page.map((row,i)=>insertRankMember(container,row,offset+i+1,metric,i<rankCacheLimit ? batch : null,result.photos));
+  container.querySelector('[data-rank-status]').textContent=rows.length || offset ? '' : 'Пока нет результатов по этому показателю.';
+  const more=container.querySelector('[data-rank-more]');
+  more.hidden=rows.length<=20;
+  more.dataset.offset=String(offset+20);
+  more.textContent='Показать ещё';
+  return readers;
 }
 function viewRanking(){
   setTop({});
-  const metric=rankingMetric;
+  const metric=rankingMetric, identityMarkup=rankIdentity();
   queueMicrotask(()=>{
     const container=document.getElementById('rankingResults');
-    if(container && metric===rankingMetric) startRanking(container,metric);
+    if(container && metric===rankingMetric){
+      const identity=view.querySelector('[data-rank-identity]');
+      identity.rankMarkup=identityMarkup;
+      startRanking(container,metric);
+    }
   });
-  return `<header class="page-head"><h1>Рейтинг</h1><p>${profileAuth.remote?'Участники тренажёра':'Участники на этом устройстве'}</p><div class="rank-identity" data-rank-identity>${rankIdentity()}</div></header>
+  return `<header class="page-head"><h1>Рейтинг</h1><p>${profileAuth.remote?'Участники тренажёра':'Участники на этом устройстве'}</p><div class="rank-identity" data-rank-identity>${identityMarkup}</div></header>
     <div class="rank-tabs" role="group" aria-label="Показатель рейтинга">${Object.entries(STUDY_METRICS).map(([key,m])=>`<button type="button" data-rank-metric="${key}" aria-pressed="${key===metric}">${m.tab}</button>`).join('')}</div>
     <section class="ranking-results" id="rankingResults">
-    <div class="rank-refresh refresh-toast" role="status" data-rank-refresh${profileAuth.remote?'':' hidden'}><span>${profileAuth.remote?'Обновляем рейтинг…':''}</span></div>
     <h2>${STUDY_METRICS[metric].label}</h2><p>${STUDY_METRICS[metric].hint}</p>
     <ol class="rank-podium" aria-label="Пьедестал"></ol><ol class="rank-list" start="4" aria-label="Остальные участники"></ol>
     <p role="status" data-rank-status></p><button type="button" class="btn btn-secondary" data-rank-more hidden>Показать ещё</button></section>`;
@@ -468,16 +513,16 @@ window.addEventListener('storage',event=>{
   if(profileAuth.remote && (!event.key || event.key.startsWith(profileAuth.sessionKey))) refreshRankIdentity();
 });
 window.addEventListener('offline',()=>{
-  if(mode==='ranking' && profileAuth.remote){
-    const container=document.getElementById('rankingResults');
-    if(!container) return;
-    const cached=container.dataset.rankCached==='true';
-    if(!cached) render();
-    else rankRefresh(container,'Последние сохранённые места. Ждём подключения к интернету…');
-  }
+  const container=document.getElementById('rankingResults');
+  if(container && profileAuth.remote) showUnavailableRanking(container);
 });
 window.addEventListener('online',()=>{
-  if(mode==='profile' && profileAuth.remote) profileAuth.load();
-  if(mode==='ranking' || mode==='profile') render();
-  else if(profileAuth.remote) syncStudy(studyOwner()).catch(()=>{});
+  if(!profileAuth.remote) return;
+  if(mode==='profile' && studyOwner()){
+    profileAuth.load();
+    refreshStudyPanel();
+  }else if(mode==='ranking'){
+    const container=document.getElementById('rankingResults');
+    if(container) loadRanking(container,rankingMetric);
+  }else syncStudy(studyOwner()).catch(()=>{});
 });

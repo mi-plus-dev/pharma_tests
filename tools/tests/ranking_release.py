@@ -95,19 +95,28 @@ def ranking(browser, url, legacy):
         size = 10
         before = len(calls)
         page.get_by_role("button", name="Рецепты", exact=True).click()
-        expect(page.locator("[data-rank-refresh]")).to_be_hidden()
+        page.wait_for_function("!document.getElementById('rankingResults').rankPending")
         assert calls[before:] == ["study_ranking_version"], calls[before:]
         size = 2
         page.get_by_role("button", name="Серия", exact=True).click()
-        expect(page.locator("[data-rank-refresh]")).to_be_hidden()
+        page.wait_for_function("!document.getElementById('rankingResults').rankPending")
+    # Reconnect with unchanged results: the existing podium and focused member must survive.
+    page.evaluate("""() => {
+      window.firstPlace=document.querySelector('.place-1 .rank-open');
+      firstPlace.focus();
+      window.dispatchEvent(new Event('online'));
+    }""")
+    page.wait_for_function("!document.getElementById('rankingResults').rankPending")
+    assert page.evaluate("firstPlace.isConnected && document.activeElement===firstPlace")
+    expect(page.get_by_text("Обновляем рейтинг…")).to_have_count(0)
     unavailable = True
     page.get_by_role("button", name="Рецепты", exact=True).click()
-    expect(page.locator("[data-rank-refresh]")).to_contain_text("Ждём ответа сервера")
+    page.wait_for_function("!!document.getElementById('rankingResults').rankRetry")
     expect(page.locator(".rank-avatar")).to_have_count(10)
     expect(page.locator(".rank-name")).to_have_count(10)
     if not legacy:
         page.reload()
-        expect(page.locator("[data-rank-refresh]")).to_contain_text("Ждём ответа сервера")
+        expect(page.locator("[data-rank-status]")).to_have_text("Последние сохранённые места.")
         expect(page.locator(".rank-avatar")).to_have_count(10)
         expect(page.locator(".rank-name, .rank-score, .rank-open")).to_have_count(0)
     page.close()
