@@ -93,6 +93,8 @@ h1,h2,h3{font-family:var(--display)}
 .rx-ico,.rx-glyph{flex:none;width:72px;height:56px;margin:0 2px 0 4px;color:var(--ink);opacity:.9}
 .rx-glyph{display:grid;place-items:center}
 .rx-glyph>svg{width:50px;height:50px;stroke-width:.54}
+.reference-info-badge{display:grid;place-items:center;width:40px;height:40px;border:2px solid currentColor;border-radius:50%;background:var(--amber);color:#182721;box-shadow:2px 2px 0 var(--hardc)}
+.reference-info-badge svg{width:100%;height:100%}
 .rx-ico{background:currentColor;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:var(--rx-icon-size,56px);mask-size:var(--rx-icon-size,56px)}
 .rx-i-cad{--rx-icon-size:64px;-webkit-mask-image:url("icons/cad.svg");mask-image:url("icons/cad.svg")}
 .rx-i-book{--rx-icon-size:70px;-webkit-mask-image:url("icons/book.svg");mask-image:url("icons/book.svg")}
@@ -174,7 +176,6 @@ svg{display:block;flex:none}
 .drug-name{display:inline;margin:0;font-family:var(--display);font-size:inherit;font-weight:800;letter-spacing:-.01em;color:var(--accent);overflow-wrap:anywhere}
 .drug-latin{margin-top:6px;font-family:var(--serif);font-style:italic;font-size:16.5px;line-height:1.35;color:var(--muted)}
 .btn-info{display:inline-grid;place-items:center;width:32px;height:32px;margin-left:8px;padding:0 0 1px;border:2px solid var(--edge);border-radius:50%;background:var(--amber);color:#182721;font:italic 700 18px/1 var(--serif);vertical-align:middle;box-shadow:2px 2px 0 var(--hardc);transition:transform .15s,box-shadow .15s}
-.btn-info>svg{width:100%;height:100%}
 .btn-info:active{transform:translate(2px,2px);box-shadow:none}
 
 .field{margin-bottom:18px}

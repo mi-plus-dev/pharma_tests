@@ -1349,13 +1349,12 @@ const MENU_ICON = {
   testSheet: svgIcon('<path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="8" y="2.5" width="8" height="5" rx="2"/><path d="m7.3 12 1 1 2-2 M13 12h3.5 M7.5 17h2M13 17h3.5"/>'),
   allCards: svgIcon('<rect x="8" y="5" width="8" height="14" rx="1.5"/><path d="M5 6H3v12h2m14-12h2v12h-2"/>'),
   cardBlocks: svgIcon('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
-  magnifier: svgIcon('<circle cx="10" cy="10" r="7.5"/><path d="m15.4 15.4 6.1 6.1"/>'),
+  reference: `<span class="reference-info-badge">${svgIcon('<circle cx="12" cy="12" r="9"/><path d="M11 11h1.5v6m-2.2 0h4.2M12 7v.25"/>')}</span>`,
   corrections: svgIcon('<path d="m9 12-6.5-6.5L6 2l6.5 6.5 M15.5 12l6 6-3.5 3.5-6-6 M5.5 8.5l2-2m8.6 13 2-2"/><path d="M2.5 21.5v-4L16.8 3.2a2.8 2.8 0 0 1 4 4L6.5 21.5z M16 4l4 4"/>'),
   recipeFolders: svgIcon('<path d="M7 6.5V4.8A1.8 1.8 0 0 1 8.8 3H14l2.4 2.3h3.8A1.8 1.8 0 0 1 22 7.1v8.4a1.8 1.8 0 0 1-1.8 1.8H8.8A1.8 1.8 0 0 1 7 15.5z M7 7.5H4.4a1.8 1.8 0 0 0-1.8 1.8v10.1a1.8 1.8 0 0 0 1.8 1.8h11.3a1.8 1.8 0 0 0 1.8-1.8v-2"/>'),
   folder: svgIcon('<path d="M2.5 6a2 2 0 0 1 2-2H9l3.2 3h7.3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z"/>'),
 };
 const ICON = {
-  details: svgIcon('<circle cx="12" cy="12" r="9"/><path d="M11 11h1.5v6m-2.2 0h4.2M12 7v.25"/>'),
   close: svgIcon('<path d="M6 6l12 12M18 6 6 18"/>'),
   choice: svgIcon('<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.4"/><path d="M3.3 12.2l1.4 1.4 2.6-2.8"/><circle cx="5" cy="18" r="1.4"/>'),
   pen:    svgIcon('<path d="M4 20h4L19.3 8.7a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 7.5l3 3"/>'),
@@ -1649,7 +1648,7 @@ function viewMenu(){
       <div class="rx-rows">
         ${withReset('mistakes', row('data-act="go" data-mode="mistakes"', 'Работа над ошибками', 'corrections'))}
         ${row('data-act="go" data-mode="myrx"', 'Мои рецепты', 'recipeFolders')}
-        ${row('data-act="go" data-mode="reference"', 'Справочник', 'magnifier')}
+        ${row('data-act="go" data-mode="reference"', 'Справочник', 'reference')}
       </div>
     </section>
     ${footerHtml()}
@@ -1852,7 +1851,7 @@ function drugHead(d, {withInfo, counter, masked, favorite} = {}){
   const [name, , , , latin] = d;
   return `<header class="drug${counter ? ' has-count' : ''}${masked ? ' wr-nolatin' : ''}">${counter ? `<span class="drug-count" aria-label="Вопрос ${esc(counter.replace('/',' из '))}">${esc(counter)}</span>` : ''}
     ${favorite ? favoriteButton(d) : ''}
-    <div class="drug-row"><h2 class="drug-name">${esc(name)}</h2>${withInfo && INFO[name] ? `<button class="btn-info" type="button" data-act="info" aria-label="Подробнее о препарате">${ICON.details}</button>` : ''}</div>
+    <div class="drug-row"><h2 class="drug-name">${esc(name)}</h2>${withInfo && INFO[name] ? '<button class="btn-info" type="button" data-act="info" aria-label="Подробнее о препарате">i</button>' : ''}</div>
     ${masked ? '' : `<div class="drug-latin" lang="la">${esc(latin)}</div>`}
   </header>`;
 }
@@ -2081,7 +2080,7 @@ function tallestHeader(){
   // (раньше на каждый препарат был отдельный принудительный layout — ~170 штук при первой отрисовке)
   const box = document.createElement('div');
   box.style.cssText = 'position:absolute;left:0;top:0;width:' + head.offsetWidth + 'px;visibility:hidden;pointer-events:none';
-  box.innerHTML = DB.map(d => `<div class="drug has-count"><div class="drug-row"><h2 class="drug-name">${esc(d[0])}</h2> <button class="btn-info" type="button">${ICON.details}</button></div><div class="drug-latin">${esc(d[4])}</div></div>`).join('');
+  box.innerHTML = DB.map(d => `<div class="drug has-count"><div class="drug-row"><h2 class="drug-name">${esc(d[0])}</h2> <button class="btn-info" type="button">i</button></div><div class="drug-latin">${esc(d[4])}</div></div>`).join('');
   card.appendChild(box);
   let max = 0;
   for(const el of box.children) max = Math.max(max, el.offsetHeight);
