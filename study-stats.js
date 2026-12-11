@@ -327,16 +327,15 @@ function rankMember(row,placement,metric,photosById){
   const photo=cached ? row.avatar : row.profile?.avatar ?? photosById?.get(row.member_id) ?? cachedRankPhoto(row.member_id);
   const picture=photo ? `<img src="${esc(photo)}" alt="">` : cached ? '' : esc(rankInitials(row));
   const avatar=`<span class="rank-avatar" aria-hidden="true">${picture}</span>`;
-  const arrow=cached ? '' : ICON.forward;
-  const identity=cached ? '' : `<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}${podium ? arrow : ''}</span>`;
+  const identity=cached ? '' : `<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
   const unit=metric==='streak' ? plural(row.score,'ответ','ответа','ответов') :
     metric==='recipes' ? plural(row.score,'рецепт','рецепта','рецептов') :
     metric==='mistakes' ? plural(row.score,'ошибка','ошибки','ошибок') : '';
-  const score=cached ? '' : `<b class="rank-score">${metricNumber(row.score)}${podium && unit?' '+unit:''}${podium ? '' : arrow}</b>`;
+  const score=cached ? '' : `<b class="rank-score">${metricNumber(row.score)}${podium && unit?' '+unit:''}</b>`;
   const action=row.profile || row.member_id ? 'Открыть профиль' : 'Посмотреть результат';
   const open=cached ? '' : `<button type="button" class="rank-open" aria-haspopup="dialog" aria-label="${action}: ${esc(name)}, место ${placement}"></button>`;
   return `<li class="${className}" value="${placement}">${open}${podium
-    ? `${avatar}${identity}${score}${cached?'':`<span class="rank-link" aria-hidden="true">${action} ${arrow}</span>`}<span class="rank-step" aria-label="Место ${placement}">${placement}</span>`
+    ? `${avatar}${identity}${score}${cached?'':`<span class="rank-link" aria-hidden="true">${action} ›</span>`}<span class="rank-step" aria-label="Место ${placement}">${placement}</span>`
     : `<span class="rank-position">${placement}</span>${avatar}${identity}${score}`}</li>`;
 }
 async function openRankProfile(row,metric,readProfile){
