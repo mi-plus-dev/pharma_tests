@@ -14,7 +14,7 @@ function resolveProfileRoute(route){
 
 function profileNav(active){
   const tab = (route, label, path) => `<button type="button" data-act="go" data-mode="${route}"${active===route?' aria-current="page"':''}>${svgIcon(path)}<span>${label}</span></button>`;
-  return `<nav class="profile-nav" aria-label="Основные разделы">${tab('menu','Главная','<path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/>')}${tab('favorites','Избранное','<path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9z"/>')}${tab('ranking','Рейтинг','<path d="M4 14h5v6H4zm5-5h6v11H9zm6 3h5v8h-5z"/><path d="m10 4 2-2 2 2"/>')}${tab('profile','Профиль','<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>')}</nav>`;
+  return `<nav class="profile-nav" aria-label="Основные разделы">${tab('menu','Главная','<path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/>')}${tab('favorites','Избранное','<path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9z"/>')}${tab('ranking','Рейтинг','<path d="M4 14h5v6H4zm5-5h6v11H9zm6 3h5v8h-5z"/><path d="m10 4 2-2 2 2"/>')}${tab('profile','Профиль','<circle cx="12" cy="7" r="4.3"/><path d="M5.5 21v-2.7a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4V21"/>')}</nav>`;
 }
 function profileAvatar(account){
   const initials = account.name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
@@ -31,15 +31,15 @@ function profileThemePicker(){
   const option=(value,label,icon,checked)=>`<label><input type="radio" name="app-theme" value="${value}" ${checked?'checked':''}>
     <span>${svgIcon(icon)}${label}</span></label>`;
   return `<fieldset class="profile-theme"><legend>Тема приложения</legend><div class="theme-options">
-    ${option('light','Светлая','<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',!isDark())}
-    ${option('dark','Тёмная','<path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z"/>',isDark())}
+    ${option('light','Светлая','<path d="M2.5 16h19 M6 16a6 6 0 0 1 12 0 M12 4v2.5M4.6 7.6l1.8 1.8m13-1.8-1.8 1.8M5 20h14"/>',!isDark())}
+    ${option('dark','Тёмная','<path transform="translate(0 4) scale(.791667)" stroke-width="2.5263" d="M20.5 14.2A8.8 8.8 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7z"/><path d="M17.5 3v5m-2.5-2.5h5"/>',isDark())}
   </div></fieldset>`;
 }
 function profileTourAction(){
   return `<div class="profile-tour"><button type="button" data-act="tour">
     ${svgIcon('<path d="m2 9 10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5"/>')}
     Показать обучение
-    ${ICON.reset}
+    ${ICON.replay}
   </button><p role="status"></p></div>`;
 }
 function viewProfile(){

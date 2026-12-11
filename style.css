@@ -90,7 +90,10 @@ h1,h2,h3{font-family:var(--display)}
 @media (hover:hover){.rx-row:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--hardc)}}
 .rx-row:active{transform:translate(3px,3px);box-shadow:none}
 .rx-lbl{flex:1;min-width:0}
-.rx-ico{flex:none;width:72px;height:56px;margin:0 2px 0 4px;background:var(--ink);opacity:.9;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:var(--rx-icon-size,56px);mask-size:var(--rx-icon-size,56px)}
+.rx-ico,.rx-glyph{flex:none;width:72px;height:56px;margin:0 2px 0 4px;color:var(--ink);opacity:.9}
+.rx-glyph{display:grid;place-items:center}
+.rx-glyph>svg{width:50px;height:50px;stroke-width:.54}
+.rx-ico{background:currentColor;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:var(--rx-icon-size,56px);mask-size:var(--rx-icon-size,56px)}
 .rx-i-cad{--rx-icon-size:64px;-webkit-mask-image:url("icons/cad.svg");mask-image:url("icons/cad.svg")}
 .rx-i-book{--rx-icon-size:70px;-webkit-mask-image:url("icons/book.svg");mask-image:url("icons/book.svg")}
 .rx-i-scis{--rx-icon-size:80px;-webkit-mask-image:url("icons/scis.svg");mask-image:url("icons/scis.svg")}
@@ -171,6 +174,7 @@ svg{display:block;flex:none}
 .drug-name{display:inline;margin:0;font-family:var(--display);font-size:inherit;font-weight:800;letter-spacing:-.01em;color:var(--accent);overflow-wrap:anywhere}
 .drug-latin{margin-top:6px;font-family:var(--serif);font-style:italic;font-size:16.5px;line-height:1.35;color:var(--muted)}
 .btn-info{display:inline-grid;place-items:center;width:32px;height:32px;margin-left:8px;padding:0 0 1px;border:2px solid var(--edge);border-radius:50%;background:var(--amber);color:#182721;font:italic 700 18px/1 var(--serif);vertical-align:middle;box-shadow:2px 2px 0 var(--hardc);transition:transform .15s,box-shadow .15s}
+.btn-info>svg{width:100%;height:100%}
 .btn-info:active{transform:translate(2px,2px);box-shadow:none}
 
 .field{margin-bottom:18px}
@@ -536,7 +540,8 @@ body{overscroll-behavior-y:none;-webkit-touch-callout:none}
 .sheet.sheet-centered{max-width:460px;max-height:calc(100dvh - 24px);padding:16px 18px 18px;border:2px solid var(--edge);border-radius:var(--r-lg);box-shadow:var(--shadow);animation:none}
 .htq-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .htq-head .sheet-title{margin:0}
-.htq-close{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:var(--ink);font-size:24px;line-height:1}
+.htq-close{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:var(--ink)}
+.htq-close svg{width:23px;height:23px}
 .htq-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
 .htq-count{font-family:var(--display);font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .htq-dots{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
@@ -778,6 +783,7 @@ body.tour-on .tour-focus{outline:3px solid var(--amber);outline-offset:var(--tou
 .my-res.is-warn .my-res-ico svg{color:#182721}
 .my-res b{display:block;font-size:14.5px;font-weight:800;line-height:1.3}
 .my-res ul{margin:4px 0 0;padding:0;list-style:none;font-size:13px;line-height:1.45}
+.my-res-x svg{width:18px;height:18px}
 .my-res-x{display:grid;place-items:center;width:32px;height:32px;margin:-4px -4px 0 0;border:0;border-radius:8px;background:none;color:inherit;font-size:15px;cursor:pointer}
 .my-res-x:focus-visible{outline:2px solid var(--accent)}
 
@@ -886,7 +892,9 @@ textarea.my-area{font-family:inherit;resize:none;overflow:hidden;line-height:1.3
 .my-row:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 
 /* Папки: строка открывается нажатием; окно «Добавить рецепт» */
-.my-grp-open{border:0;background:none;color:inherit;text-align:left;cursor:pointer;min-height:44px;padding:0;font:inherit}
+.my-grp-open>svg{width:22px;height:22px}
+.my-grp-open>span{display:grid;gap:1px}
+.my-grp-open{grid-template-columns:22px minmax(0,1fr);align-items:center;column-gap:8px;border:0;background:none;color:inherit;text-align:left;cursor:pointer;min-height:44px;padding:0;font:inherit}
 .my-grp.is-bad .my-grp-t small{color:var(--bad);font-weight:700}
 .my-gadd{max-height:50vh;overflow:auto;margin:0 -6px 12px;padding:6px 10px 10px 6px}
 .my-grp-rm{width:auto;padding:0 12px;font-size:13.5px;font-weight:700;border:2px solid var(--edge);border-radius:var(--r-sm)}
