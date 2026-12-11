@@ -1343,15 +1343,41 @@ function cardRestart(){
 const view = document.getElementById('view');
 const $id = id => document.getElementById(id);
 
-const svgIcon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const svgIcon = (d, width=2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const lineIcon = paths => svgIcon(paths, 1.65);
 const ICON = {
-  choice: svgIcon('<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.4"/><path d="M3.3 12.2l1.4 1.4 2.6-2.8"/><circle cx="5" cy="18" r="1.4"/>'),
-  pen:    svgIcon('<path d="M4 20h4L19.3 8.7a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 7.5l3 3"/>'),
-  cards:  svgIcon('<rect x="3.5" y="7.5" width="12.5" height="13" rx="2.5"/><path d="M8 4.5h9.5A2.5 2.5 0 0 1 20 7v10"/>'),
+  capsule: lineIcon('<path d="m8.6 8.6 4.5-4.5a4.8 4.8 0 0 1 6.8 6.8l-9 9a4.8 4.8 0 0 1-6.8-6.8z M8.6 8.6l6.8 6.8"/>'),
+  guideInfo: lineIcon('<circle cx="12" cy="12" r="9"/><path d="M10.8 12H12v4h1 M12 8v.1"/>'),
+  home: lineIcon('<path d="m3 12 9-9 9 9h-2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z M9 21v-6a3 3 0 0 1 6 0v6"/>'),
+  navStar: lineIcon('<path d="m12 2.5 3 6.3 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1z"/>'),
+  user: lineIcon('<circle cx="12" cy="7" r="4.3"/><path d="M5.5 21v-2.7a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4V21"/>'),
+  tests: lineIcon('<path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="8" y="2.5" width="8" height="5" rx="2"/><path d="m7.3 12 1 1 2-2 M13 12h3.5 M7.5 17h2M13 17h3.5"/>'),
+  eraser: lineIcon('<path d="m3.3 13 8.5-9a2 2 0 0 1 2.8 0l5.2 4.8a2 2 0 0 1 0 2.8L12 20H9l-5.7-5.5a1 1 0 0 1 0-1.5z M7.2 9l8 7.6 M11.5 20H21"/>'),
+  myRecipes: lineIcon('<path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h8a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 10v6m-3-3h6"/>'),
+  podium: lineIcon('<path d="M3 20v-8h6V6h6v9h6v5z M9 12v8m6-5v5"/>'),
+  allCards: lineIcon('<rect x="8" y="5" width="8" height="14" rx="1.5"/><path d="M5 6H3v12h2m14-12h2v12h-2"/>'),
+  blockCards: lineIcon('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
+  favCards: lineIcon('<rect x="3" y="6" width="18" height="13" rx="2"/><svg x="6.8" y="6.6" width="10.5" height="10.5" viewBox="0 0 24 24" overflow="visible"><g stroke-width="3.771"><path d="m12 2.8 2.9 5.9 6.4 1-4.7 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.7-4.5 6.4-1z"/></g></svg>'),
+  favTests: lineIcon('<path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="8" y="2.5" width="8" height="5" rx="2"/><svg x="7" y="9" width="10" height="10" viewBox="0 0 24 24" overflow="visible"><g stroke-width="3.960"><path d="m12 2.8 2.9 5.9 6.4 1-4.7 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.7-4.5 6.4-1z"/></g></svg>'),
+  examStack: lineIcon('<path d="M7 3h12a2 2 0 0 1 2 2v12"/><rect x="3" y="7" width="14" height="14" rx="2"/><path d="M6.5 11h7m-7 4h5"/>'),
+  parts: lineIcon('<rect x="3" y="4" width="18" height="5" rx="1.2"/><rect x="3" y="13" width="7" height="7" rx="1.2"/><rect x="14" y="13" width="7" height="7" rx="1.2"/>'),
+  details: lineIcon('<circle cx="12" cy="12" r="9"/><path d="M11 11h1.5v6m-2.2 0h4.2M12 7v.25"/>'),
+  star: lineIcon('<path d="m12 2.8 2.9 5.9 6.4 1-4.7 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.7-4.5 6.4-1z"/>'),
+  sunrise: lineIcon('<path d="M2.5 16h19 M6 16a6 6 0 0 1 12 0 M12 4v2.5M4.6 7.6l1.8 1.8m13-1.8-1.8 1.8M5 20h14"/>'),
+  moon: lineIcon('<path d="M20.5 14.2A8.8 8.8 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7z"/>'),
+  forward: lineIcon('<path d="m8.2 4.5 7.5 7.5-7.5 7.5"/>'),
+  folder: lineIcon('<path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h8a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>'),
+  newFolder: lineIcon('<path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h8a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 10v7m-3.5-3.5h7"/>'),
+  newRecipe: lineIcon('<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5"/><path d="M11.5 11v6m-3-3h6"/>'),
+  rename: lineIcon('<svg x="3" y="1" width="18" height="18" viewBox="0 0 24 24" overflow="visible"><g stroke-width="2.200"><path d="M4 20l1-5L16.5 3.5a2 2 0 0 1 3 3L8 18z M14.5 5.5l3 3 M5 15l3 3"/></g></svg><path d="M4 21h16"/>'),
+  close: lineIcon('<path d="M6 6l12 12M18 6 6 18"/>'),
+  choice: lineIcon('<circle cx="5.5" cy="6" r="1.3"/><circle cx="5.5" cy="17.8" r="1.3"/><path d="M10 6h10m-10 6h10m-10 6h10 M3.5 11.5l1.5 1.6 2.5-3"/>'),
+  pen: lineIcon('<path d="M4 20l1-5L16.5 3.5a2 2 0 0 1 3 3L8 18z M14.5 5.5l3 3 M5 15l3 3"/>'),
+  cards: lineIcon('<rect x="3" y="8" width="15" height="12" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v10"/><path d="M6.5 12h7 M6.5 16h4"/>'),
   target: svgIcon('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/>'),
   search: svgIcon('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
-  chevron: svgIcon('<path d="M6 9.5l6 6 6-6"/>'),
-  reset:  svgIcon('<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4.5V9h4.5"/>'),
+  chevron: lineIcon('<path d="m4.5 8.5 7.5 7.5 7.5-7.5"/>'),
+  reset: lineIcon('<path d="M4.5 9a8 8 0 1 1-.2 6M4 3.5V9h5.5"/>'),
   lock:   svgIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
 };
 const FIELDS = {dose:'Концентрация / форма', route:'Способ введения', group:'Фармакологическая группа'};
@@ -1396,7 +1422,7 @@ function tile(o){
 // Строка препарата в списке ошибок и справочнике
 function drugRow(d, {note, match, action='drug'} = {}){
   return `<button class="row" type="button" data-act="${action}" data-d="${DB_INDEX.get(d)}">
-    <span class="row-main"><span class="row-title">${esc(d[0])}</span><span class="row-sub">${esc(grpText(d))}</span>${match ? `<span class="row-sub">${esc(match)}</span>` : ''}</span>${note ? `<span class="row-note">${note}</span>` : ''}
+    <span class="row-main"><span class="row-title">${esc(d[0])}</span><span class="row-sub">${esc(grpText(d))}</span>${match ? `<span class="row-sub">${esc(match)}</span>` : ''}</span>${note ? `<span class="row-note">${note}</span>` : ''}${ICON.forward}
   </button>`;
 }
 
@@ -1554,8 +1580,11 @@ function viewHowTo(){
 }
 
 function rxRow(attrs, title, icon){
+  const illustration = ICON[icon]
+    ? `<span class="rx-glyph">${ICON[icon]}</span>`
+    : `<span class="rx-ico rx-i-${icon}" aria-hidden="true"></span>`;
   return `<button class="rx-row" type="button" ${attrs}>
-      <span class="rx-lbl">${title}</span><span class="rx-ico rx-i-${icon}" aria-hidden="true"></span><span class="rx-go" aria-hidden="true">${ICON.chevron}</span></button>`;
+      <span class="rx-lbl">${title}</span>${illustration}<span class="rx-go" aria-hidden="true">${ICON.forward}</span></button>`;
 }
 // Экран «Тесты»: зачёты по семестрам, экзамен и карточки по темам
 function viewTests(){
@@ -1576,8 +1605,8 @@ function viewCardsMenu(){
   return `<header class="page-head card-list-head"><h1>Карточки</h1></header>
     ${cardSpoilerSetting()}
     <div class="rx-rows">
-      ${rxRow('data-act="openCardSet" data-key="all"', 'Все карточки', 'book')}
-      ${withReset('cardBlocks', rxRow('data-act="go" data-mode="groupList"', 'Карточки по блокам', 'book'))}
+      ${rxRow('data-act="openCardSet" data-key="all"', 'Все карточки', 'allCards')}
+      ${withReset('cardBlocks', rxRow('data-act="go" data-mode="groupList"', 'Карточки по блокам', 'blockCards'))}
     </div>`;
 }
 function viewFavorites(){
@@ -1585,8 +1614,8 @@ function viewFavorites(){
   const total = favoriteItems().length;
   return `<header class="page-head"><h1>Избранное</h1>${total ? `<p>${count(total)}</p>` : ''}</header>
     ${total ? `<div class="rx-rows">
-      ${rxRow('data-act="openCardSet" data-key="fav"', 'Избранные карточки', 'book')}
-      ${rxRow('data-act="go" data-mode="favoriteTests"', 'Избранные тесты', 'cad')}
+      ${rxRow('data-act="openCardSet" data-key="fav"', 'Избранные карточки', 'favCards')}
+      ${rxRow('data-act="go" data-mode="favoriteTests"', 'Избранные тесты', 'favTests')}
     </div>` : '<div class="empty"><p>Нажмите звёздочку на карточке или в тесте, чтобы добавить сюда первый препарат.</p></div>'}`;
 }
 function viewFavoriteTests(){
@@ -1623,17 +1652,17 @@ function viewMenu(){
     <section class="rx-menu-group" aria-labelledby="rx-menu-primary">
       <h2 class="rx-menu-label" id="rx-menu-primary">Главное</h2>
       <div class="rx-rows">
-        ${row('data-act="howWrite"', 'Как писать рецепты', 'clip')}
-        ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'book')}
-        ${row('data-act="go" data-mode="tests"', 'Тесты', 'cad')}
+        ${row('data-act="howWrite"', 'Как писать рецепты', 'capsule')}
+        ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'cards')}
+        ${row('data-act="go" data-mode="tests"', 'Тесты', 'tests')}
       </div>
     </section>
     <section class="rx-menu-group" aria-labelledby="rx-menu-other">
       <h2 class="rx-menu-label" id="rx-menu-other">Другое</h2>
       <div class="rx-rows">
-        ${withReset('mistakes', row('data-act="go" data-mode="mistakes"', 'Работа над ошибками', 'scis'))}
-        ${row('data-act="go" data-mode="myrx"', 'Мои рецепты', 'pen')}
-        ${row('data-act="go" data-mode="reference"', 'Справочник', 'search')}
+        ${withReset('mistakes', row('data-act="go" data-mode="mistakes"', 'Работа над ошибками', 'eraser'))}
+        ${row('data-act="go" data-mode="myrx"', 'Мои рецепты', 'myRecipes')}
+        ${row('data-act="go" data-mode="reference"', 'Справочник', 'guideInfo')}
       </div>
     </section>
     ${footerHtml()}
@@ -1683,9 +1712,9 @@ function viewExamScope(){
   const S = sess[kind], p = progressOf(S);
   return `<header class="page-head"><h1>${title}</h1><p>Сколько рецептов проходить за раз?</p></header>
     <div class="list">${
-      tile({m:kind, icon:ICON.cards, title:`Все ${EXAM_ITEMS.length} ${plural(EXAM_ITEMS.length,'рецепт','рецепта','рецептов')}`, desc:'Весь экзамен одним кругом, в случайном порядке.',
+      tile({m:kind, icon:ICON.examStack, title:`Все ${EXAM_ITEMS.length} ${plural(EXAM_ITEMS.length,'рецепт','рецепта','рецептов')}`, desc:'Весь экзамен одним кругом, в случайном порядке.',
         meta:chip(p), reset: p && 'Сбросить прогресс'})}${
-      tile({m:isQuiz ? 'studyList' : 'writeBlockList', icon:ICON.pen, title:'По частям', desc:'По одному тематическому блоку.',
+      tile({m:isQuiz ? 'studyList' : 'writeBlockList', icon:ICON.parts, title:'По частям', desc:'По одному тематическому блоку.',
         meta:`<span>${BLOCKS.length} ${plural(BLOCKS.length,'блок','блока','блоков')}</span>`})}
     </div>`;
 }
@@ -1707,7 +1736,7 @@ function viewList(){
     return `<div class="rx-wrap">
       <button class="rx-row block-row" type="button" data-act="open" ${attrs}>
         <span class="rx-lbl">${esc(b.desc)}<small>${detail}${chip(progress)}</small></span>
-        <span class="rx-go" aria-hidden="true">${ICON.chevron}</span>
+        <span class="rx-go" aria-hidden="true">${ICON.forward}</span>
       </button>${progress ? resetButton(`data-act="reset" ${attrs}`, `Сбросить прогресс блока ${b.num}`) : ''}
     </div>`;
   }).join('');
@@ -1830,13 +1859,13 @@ function viewReferenceDrug(){
 
 function favoriteButton(d){
   const fav = isFav(d);
-  return `<button class="fav-btn${fav ? ' is-on' : ''}" type="button" data-act="fav" data-d="${DB_INDEX.get(d)}" aria-pressed="${fav}" aria-label="${fav ? 'Убрать из избранного' : 'Добавить в избранное'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.4-4.2 6-.9z"/></svg></button>`;
+  return `<button class="fav-btn${fav ? ' is-on' : ''}" type="button" data-act="fav" data-d="${DB_INDEX.get(d)}" aria-pressed="${fav}" aria-label="${fav ? 'Убрать из избранного' : 'Добавить в избранное'}">${ICON.star}</button>`;
 }
 function drugHead(d, {withInfo, counter, masked, favorite} = {}){
   const [name, , , , latin] = d;
   return `<header class="drug${counter ? ' has-count' : ''}${masked ? ' wr-nolatin' : ''}">${counter ? `<span class="drug-count" aria-label="Вопрос ${esc(counter.replace('/',' из '))}">${esc(counter)}</span>` : ''}
     ${favorite ? favoriteButton(d) : ''}
-    <div class="drug-row"><h2 class="drug-name">${esc(name)}</h2>${withInfo && INFO[name] ? '<button class="btn-info" type="button" data-act="info" aria-label="Подробнее о препарате">i</button>' : ''}</div>
+    <div class="drug-row"><h2 class="drug-name">${esc(name)}</h2>${withInfo && INFO[name] ? `<button class="btn-info" type="button" data-act="info" aria-label="Подробнее о препарате">${ICON.details}</button>` : ''}</div>
     ${masked ? '' : `<div class="drug-latin" lang="la">${esc(latin)}</div>`}
   </header>`;
 }
@@ -2065,7 +2094,7 @@ function tallestHeader(){
   // (раньше на каждый препарат был отдельный принудительный layout — ~170 штук при первой отрисовке)
   const box = document.createElement('div');
   box.style.cssText = 'position:absolute;left:0;top:0;width:' + head.offsetWidth + 'px;visibility:hidden;pointer-events:none';
-  box.innerHTML = DB.map(d => `<div class="drug has-count"><div class="drug-row"><h2 class="drug-name">${esc(d[0])}</h2> <button class="btn-info" type="button">i</button></div><div class="drug-latin">${esc(d[4])}</div></div>`).join('');
+  box.innerHTML = DB.map(d => `<div class="drug has-count"><div class="drug-row"><h2 class="drug-name">${esc(d[0])}</h2> <button class="btn-info" type="button">${ICON.details}</button></div><div class="drug-latin">${esc(d[4])}</div></div>`).join('');
   card.appendChild(box);
   let max = 0;
   for(const el of box.children) max = Math.max(max, el.offsetHeight);
@@ -2346,13 +2375,13 @@ function myrxSanitize(x){
 const myrxKey = r => [r.form, r.drug, r.latin, r.dose, r.vol, r.num, r.signa].map(v => String(v).trim().toLowerCase()).join('|');
 const MYRX_ICO = {
   paste: svgIcon('<rect x="6" y="5" width="12" height="15.5" rx="2"/><path d="M9.5 5V4h5v1"/><path d="M9 11h6M9 14.5h4"/>'),
-  down:  svgIcon('<path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/>'),
-  up:    svgIcon('<path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M5 19.5h14"/>'),
-  copy:  svgIcon('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>'),
+  down: lineIcon('<path d="M12 3v11m-4-4 4 4 4-4M3.5 15v5h17v-5"/>'),
+  up: lineIcon('<path d="M12 15V3m-4 4 4-4 4 4M3.5 15v5h17v-5"/>'),
+  copy: lineIcon('<path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="8" y="2.5" width="8" height="5" rx="2"/><path d="M8 12h8m-8 4h5"/>'),
   share: svgIcon('<circle cx="6" cy="12" r="2.2"/><circle cx="17.5" cy="6" r="2.2"/><circle cx="17.5" cy="18" r="2.2"/><path d="M8 11l7.5-4M8 13l7.5 4"/>'),
   file:  svgIcon('<path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5H6.5A.5.5 0 0 1 6 20V4a.5.5 0 0 1 0-.5z"/><path d="M14 3.5V8h4"/>'),
   ok:    svgIcon('<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7 5.3-5.6"/>'),
-  trash: svgIcon('<path d="M5 7h14"/><path d="M9.5 7V4.5h5V7"/><path d="M7 7l.8 12.5h8.4L17 7"/>'),
+  trash: lineIcon('<path d="M3.5 7h17M9 7V4h6v3M6 7l1 13h10l1-13M10 10.5v6m4-6v6"/>'),
   warn:  svgIcon('<path d="M12 4l9 16H3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/>')
 };
 const myrxRecipes = n => n + ' ' + plural(n, 'рецепт', 'рецепта', 'рецептов');
@@ -2781,7 +2810,7 @@ function myrxNoteHtml(raw){
   return `<div class="my-res${warn ? ' is-warn' : ''}" role="status">
     <span class="my-res-ico">${warn ? MYRX_ICO.warn : MYRX_ICO.ok}</span>
     <div><b>${esc(n.title)}</b>${Array.isArray(n.lines) && n.lines.length ? `<ul>${n.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>
-    <button class="my-res-x" type="button" data-act="myrxNoteClose" aria-label="Скрыть сообщение">✕</button></div>`;
+    <button class="my-res-x" type="button" data-act="myrxNoteClose" aria-label="Скрыть сообщение">${ICON.close}</button></div>`;
 }
 
 /* ===== Папки со своими рецептами: название, список в «Тестах», тесты и карточки по папке ===== */
@@ -2798,7 +2827,7 @@ function myGrpOk(){ return myGrpLoad().some(x => x.id===curGrp); }   // папк
 const myGrpNewId = () => (Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 6)).slice(0, 12);
 function myGrpMenuHtml(){
   const rows = myGrpLoad().map(g =>
-    `<button class="rx-row" type="button" data-act="myGrpOpen" data-g="${esc(g.id)}"><span class="rx-lbl">${esc(g.name)}</span><span class="rx-ico rx-i-pen" aria-hidden="true"></span><span class="rx-go" aria-hidden="true">${ICON.chevron}</span></button>`).join('');
+    rxRow(`data-act="myGrpOpen" data-g="${esc(g.id)}"`, esc(g.name), 'folder')).join('');
   return rows ? `<h2 class="rx-sec" style="margin-top:42px">Мои папки</h2><div class="rx-rows">${rows}</div>` : '';
 }
 // Экран папки: добавить рецепты, пройти тест / «Впиши сам» / карточки, посмотреть и убрать рецепты
@@ -2814,7 +2843,7 @@ function viewMyGroup(){
       <button class="my-grp-b my-grp-rm" type="button" data-act="myGrpRemove" data-id="${esc(r.id)}" aria-label="Убрать «${esc(r.drug || r.latin)}» из папки">Убрать</button></div>`; }).join('');
   return `<header class="page-head"><h1>${esc(g.name)}</h1>${pool.length ? '' : '<p>Папка пока пуста.</p>'}</header>
     <div class="my-newrow folder-actions">
-      <button class="btn btn-primary my-new" type="button" data-act="myGrpNewRx">+ Новый рецепт</button>
+      <button class="btn btn-primary my-new" type="button" data-act="myGrpNewRx">${ICON.newRecipe}Новый рецепт</button>
       <button class="btn btn-secondary my-new" type="button" data-act="myGrpAdd">Добавить из моих рецептов</button>
     </div>
     ${pool.length ? `<div class="list folder-modes">${
@@ -2868,10 +2897,10 @@ function myGrpRemove(id){
 function myGrpListHtml(){
   const gs = myGrpLoad(), rs = myrxLoad();
   const rows = gs.map(g => { const n = rs.filter(r => r.tests.includes('g_' + g.id)).length;
-    return `<div class="my-grp"><button class="my-grp-t my-grp-open" type="button" data-act="myGrpOpen" data-g="${esc(g.id)}"><b>${esc(g.name)}</b><small>${n ? myrxRecipes(n) : 'Пока пусто'}</small></button>
-      <button class="my-grp-b" type="button" data-act="myGrpEdit" data-g="${esc(g.id)}" aria-label="Переименовать папку «${esc(g.name)}»">${ICON.pen}</button>
+    return `<div class="my-grp"><button class="my-grp-t my-grp-open" type="button" data-act="myGrpOpen" data-g="${esc(g.id)}">${ICON.folder}<span><b>${esc(g.name)}</b><small>${n ? myrxRecipes(n) : 'Пока пусто'}</small></span></button>
+      <button class="my-grp-b" type="button" data-act="myGrpEdit" data-g="${esc(g.id)}" aria-label="Переименовать папку «${esc(g.name)}»">${ICON.rename}</button>
       <button class="my-grp-b" type="button" data-act="myGrpDel" data-g="${esc(g.id)}" aria-label="Удалить папку «${esc(g.name)}»">${MYRX_ICO.trash}</button></div>`; }).join('');
-  return `<div class="my-groups"><div class="my-grp-head"><h2>Папки</h2><button class="my-linkbtn" type="button" data-act="myGrpNew">+ Новая папка</button></div>${rows}</div>`;
+  return `<div class="my-groups"><div class="my-grp-head"><h2>Папки</h2><button class="my-linkbtn" type="button" data-act="myGrpNew">${ICON.newFolder}Новая папка</button></div>${rows}</div>`;
 }
 let myGrpEditId = '';
 function myGrpSheet(id){
@@ -2985,7 +3014,7 @@ function myrxSaveDraft(more){
 /* ----- Выбор нескольких рецептов на экране «Мои рецепты» ----- */
 let myrxSel = {on:false, ids:new Set()};
 const myrxSelCount = n => n ? 'Выбрано: ' + n : 'Ничего не выбрано';
-const MYRX_CHECK = svgIcon('<path d="M5 12.5l4.2 4.2L19 7"/>');
+const MYRX_CHECK = lineIcon('<rect x="3" y="3" width="18" height="18" rx="4"/><svg x="4.4" y="4.4" width="15.2" height="15.2" viewBox="0 0 24 24" overflow="visible"><g stroke-width="2.605"><path d="m5 12 4.5 4.5L19 7"/></g></svg>');
 function myrxSelBar(){
   const n = myrxSel.ids.size, total = myrxLoad().length, hasGrp = myGrpLoad().length > 0;
   return `<div class="my-selbar" role="region" aria-label="Действия с выбранными рецептами">
@@ -3021,7 +3050,7 @@ function viewMyList(){
   if(sel){ const have = new Set(list.map(r => r.id)); myrxSel.ids = new Set([...myrxSel.ids].filter(id => have.has(id))); }
   let note = ''; try{ note = myrxNoteHtml(sessionStorage.getItem(MYRX_NOTE)); sessionStorage.removeItem(MYRX_NOTE); }catch(_){}
   const head = `<header class="page-head"><h1>Мои рецепты</h1><p>Составляйте собственные рецепты на бланке и сохраняйте их на этом устройстве.</p></header>
-    <button class="btn btn-primary my-new" type="button" data-act="myrxNew">+ Новый рецепт</button>
+    <button class="btn btn-primary my-new" type="button" data-act="myrxNew">${ICON.newRecipe}Новый рецепт</button>
     <div class="my-xfer">
       <button class="btn btn-secondary" type="button" data-act="myrxImportOpen">${MYRX_ICO.down}Загрузить рецепты</button>
       <button class="btn btn-secondary" type="button" data-act="myrxExportOpen">${MYRX_ICO.up}Отправить рецепты</button>
@@ -3133,7 +3162,7 @@ function viewMyEdit(){
       <button class="btn btn-secondary" type="button" data-act="up">Отмена</button>
       <button class="btn btn-primary" type="button" data-act="myrxSave">Сохранить</button>
     </div>` : `<div class="my-save">
-      <button class="btn btn-primary btn-block" type="button" data-act="myrxSaveMore">+ Сохранить и добавить ещё</button>
+      <button class="btn btn-primary btn-block" type="button" data-act="myrxSaveMore">${ICON.newRecipe}Сохранить и добавить ещё</button>
       <div class="actions actions-even">
         <button class="btn btn-secondary" type="button" data-act="${ser ? 'myrxFinish' : 'up'}">${ser ? 'Готово' : 'Отмена'}</button>
         <button class="btn btn-secondary" type="button" data-act="myrxSave">Сохранить</button>
@@ -3610,7 +3639,7 @@ const ACTIONS = {
       openSheet(`<div class="htq-head">
         <h2 class="sheet-title" id="sheetTitle">Проверь себя</h2>
         <div class="htq-dots" aria-hidden="true"></div>
-        <button class="htq-close" type="button" data-act="close" aria-label="Закрыть тест">×</button>
+        <button class="htq-close" type="button" data-act="close" aria-label="Закрыть тест">${ICON.close}</button>
       </div><div class="htq"><div class="htq-stage" aria-live="polite"></div></div>`, {centered:true});
     }
     const root = sheetRoot.querySelector('.htq');
