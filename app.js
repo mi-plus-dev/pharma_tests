@@ -1345,8 +1345,6 @@ const $id = id => document.getElementById(id);
 
 const svgIcon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const MENU_ICON = {
-  deck: svgIcon('<rect x="3" y="8" width="15" height="12" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v10"/><path d="M6.5 12h7 M6.5 16h4"/>'),
-  testSheet: svgIcon('<path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="8" y="2.5" width="8" height="5" rx="2"/><path d="m7.3 12 1 1 2-2 M13 12h3.5 M7.5 17h2M13 17h3.5"/>'),
   allCards: svgIcon('<rect x="8" y="5" width="8" height="14" rx="1.5"/><path d="M5 6H3v12h2m14-12h2v12h-2"/>'),
   cardBlocks: svgIcon('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
   reference: `<span class="reference-info-badge">${svgIcon('<circle cx="12" cy="12" r="9"/><path d="M11 11h1.5v6m-2.2 0h4.2M12 7v.25"/>')}</span>`,
@@ -1639,8 +1637,8 @@ function viewMenu(){
       <h2 class="rx-menu-label" id="rx-menu-primary">Главное</h2>
       <div class="rx-rows">
         ${row('data-act="howWrite"', 'Как писать рецепты', 'clip')}
-        ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'deck')}
-        ${row('data-act="go" data-mode="tests"', 'Тесты', 'testSheet')}
+        ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'book')}
+        ${row('data-act="go" data-mode="tests"', 'Тесты', 'cad')}
       </div>
     </section>
     <section class="rx-menu-group" aria-labelledby="rx-menu-other">
