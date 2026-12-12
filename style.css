@@ -355,12 +355,33 @@ div.sheet-text i{font-family:var(--serif);color:var(--green)}
 .ref-dose .fact{padding:14px;border:0}
 .ref-dose .fact + .fact{border-inline-start:1px solid var(--line)}
 .ref-dose dd{font-weight:600}
+.ref-forms{
+  width:100%;table-layout:fixed;border-spacing:0;border:1px solid var(--line);border-radius:var(--r-md);
+  background:var(--inset);text-align:left;overflow-wrap:anywhere;font-size:15px;font-weight:600;
+}
+.ref-forms th{padding:14px 12px 0;color:var(--muted);font-size:13px;font-weight:600;vertical-align:bottom}
+.ref-forms td{padding:7px 12px 12px}
+.ref-forms tr + tr td{border-top:1px solid var(--line);padding-top:12px}
+.ref-forms :is(th,td) + :is(th,td){border-inline-start:1px solid var(--line)}
 .ref-drug .fact dt{margin-bottom:5px;font-size:13px}
 .ref-drug .fact dd{line-height:1.55}
 .ref-description{margin-top:26px}
 .ref-description h2{margin:0 0 8px;font-size:17px}
 .ref-description .facts{margin:0;padding:0;border:0;background:transparent;overflow-wrap:anywhere}
 .ref-description .fact{padding:12px 0}
+.ref-drug .ref-article dt{color:var(--ink);font-size:16px;font-weight:700}
+.ref-article :is(ul,ol){margin:0;padding-inline-start:1.4em}
+.ref-article li::marker{color:var(--accent);font-weight:600}
+.ref-article h3{margin:14px 0 2px;color:var(--muted);font:600 14px/1.5 var(--sans)}
+.ref-article .ref-terms{padding:0;list-style:none}
+.ref-term{
+  display:block;min-height:44px;padding:8px 0;border:0;background:none;color:var(--accent);
+  font:500 15px/1.6 var(--sans);text-align:left;text-decoration:underline dashed;
+  text-underline-offset:4px;text-decoration-thickness:1px;
+}
+.ref-term:active{color:var(--ink)}
+.ref-reason-title{font:700 18px/1.3 var(--sans);overflow-wrap:anywhere}
+.ref-reason{margin:0 0 18px;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
 @media (max-width:365px){
   .ref-dose{grid-template-columns:1fr}
   .ref-dose .fact + .fact{border-inline-start:0;border-top:1px solid var(--line)}

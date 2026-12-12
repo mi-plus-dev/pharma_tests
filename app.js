@@ -1837,8 +1837,36 @@ function setReferenceAliases(open){
   $id('refAliases').hidden = !open;
   view.querySelector('.ref-alias-more').setAttribute('aria-expanded', String(open));
 }
+function referenceForms(d, details){
+  if(!details?.additionalForms?.length){
+    return `<dl class="facts ref-dose">${facts([[FIELDS.dose,d[1]], [FIELDS.route,d[2]]])}</dl>`;
+  }
+  const forms = [[d[1], d[2]], ...details.additionalForms];
+  return `<table class="ref-forms">
+    <thead><tr><th scope="col">${FIELDS.dose}</th><th scope="col">${FIELDS.route}</th></tr></thead>
+    <tbody>${forms.map(([form, route]) => `<tr><td>${esc(form)}</td><td>${esc(route)}</td></tr>`).join('')}</tbody>
+  </table>`;
+}
+function referenceFacts(details){
+  const list = items => items.map(item => `<li>${esc(item)}</li>`).join('');
+  const terms = group => details[group].map(({term}, index) =>
+    `<li><button type="button" class="ref-term" aria-haspopup="dialog"
+      data-act="refReason" data-group="${group}" data-index="${index}">${esc(term)}</button></li>`
+  ).join('');
+  return `<dl class="facts ref-article">
+    ${facts([['Классификация',details.classification], ['Механизм действия',details.mechanism]])}
+    <div class="fact"><dt>Показания к применению</dt><dd><ol>${list(details.indications)}</ol></dd></div>
+    <div class="fact"><dt>Побочные эффекты</dt><dd><ul>${list(details.sideEffects)}</ul></dd></div>
+    <div class="fact"><dt>Противопоказания</dt><dd>
+      <ul class="ref-terms">${terms('contraindications')}</ul>
+      <h3>С осторожностью</h3>
+      <ul class="ref-terms">${terms('precautions')}</ul>
+    </dd></div>
+  </dl>`;
+}
 function viewReferenceDrug(){
   const d = referenceDrug;
+  const details = REFERENCE_DETAILS[d[0]];
   setTop({back:'Справочник'});
   return `<article class="ref-drug">
     <header class="page-head ref-drug-heading">
@@ -1846,10 +1874,10 @@ function viewReferenceDrug(){
       <p class="drug-latin" lang="la">${esc(d[4])}</p>
       <p class="ref-drug-group">${esc(grpText(d))}</p>
     </header>
-    <dl class="facts ref-dose">${facts([[FIELDS.dose,d[1]], [FIELDS.route,d[2]]])}</dl>
+    ${referenceForms(d, details)}
     <section class="ref-description" aria-labelledby="refDescription">
       <h2 id="refDescription">О препарате</h2>
-      ${drugFacts(d, false, true)}
+      ${details ? referenceFacts(details) : drugFacts(d, false, true)}
     </section>
   </article>`;
 }
@@ -3703,6 +3731,12 @@ const ACTIONS = {
   },
   drug: el => openDrug(DB[+el.dataset.d]),
   refAliases: () => setReferenceAliases($id('refAliases').hidden),
+  refReason: el => {
+    const {group, index} = el.dataset;
+    const {term, reason} = REFERENCE_DETAILS[referenceDrug[0]][group][index];
+    openSheet(`<h2 class="sheet-title ref-reason-title" id="sheetTitle">${esc(term)}</h2>
+      <p class="ref-reason">${esc(reason)}</p>${CLOSE_BTN}`, {centered:true});
+  },
   refDrug: el => {
     referenceDrug = DB[+el.dataset.d];
     referenceScroll = scrollY;
