@@ -1761,7 +1761,8 @@ const REF = DB.map(d => {
     {value:d[0]},
     {label:'Латинское название', value:d[4]},
     {value:d[3]},
-    {label:'Другое название', value:INFO[d[0]]?.s}
+    {label:'Другое название', value:INFO[d[0]]?.s},
+    {label:'Другое название', value:INFO[d[0]]?.searchAlias}
   ].map(field => ({...field, key:normalizeAnswer(field.value)}));
   const letter = Array.from(d[0])[0].toLocaleUpperCase('ru');
   return {d, letter, fields, key:fields.map(field => field.key).filter(Boolean).join(' ')};
@@ -1824,19 +1825,31 @@ function restoreReferenceScroll(){
     if(mode==='reference') scrollTo({top:referenceScroll, behavior:'instant'});
   });
 }
+function referenceAliases(name){
+  const [first, ...others] = (INFO[name]?.s || '').split(',').map(s => s.trim()).filter(Boolean);
+  if(!first) return '';
+  if(!others.length) return `<span class="ref-alias">(${esc(first)})</span>`;
+  return `<span class="ref-alias">(${esc(first)} <button type="button" class="ref-alias-more"
+    data-act="refAliases" aria-expanded="false" aria-controls="refAliases" aria-label="И т.д. — другие названия">и т.д.</button>)</span>
+    <div id="refAliases" class="ref-alias-tip" hidden>${esc(others.join(', '))}</div>`;
+}
+function setReferenceAliases(open){
+  $id('refAliases').hidden = !open;
+  view.querySelector('.ref-alias-more').setAttribute('aria-expanded', String(open));
+}
 function viewReferenceDrug(){
   const d = referenceDrug;
   setTop({back:'Справочник'});
   return `<article class="ref-drug">
     <header class="page-head ref-drug-heading">
-      <h1>${esc(d[0])}</h1>
+      <div class="ref-title"><h1>${esc(d[0])}</h1>${referenceAliases(d[0])}</div>
       <p class="drug-latin" lang="la">${esc(d[4])}</p>
       <p class="ref-drug-group">${esc(grpText(d))}</p>
     </header>
     <dl class="facts ref-dose">${facts([[FIELDS.dose,d[1]], [FIELDS.route,d[2]]])}</dl>
     <section class="ref-description" aria-labelledby="refDescription">
       <h2 id="refDescription">О препарате</h2>
-      ${drugFacts(d, false)}
+      ${drugFacts(d, false, true)}
     </section>
   </article>`;
 }
@@ -3689,6 +3702,7 @@ const ACTIONS = {
     if(!saved) announce('Не удалось сохранить настройку.');
   },
   drug: el => openDrug(DB[+el.dataset.d]),
+  refAliases: () => setReferenceAliases($id('refAliases').hidden),
   refDrug: el => {
     referenceDrug = DB[+el.dataset.d];
     referenceScroll = scrollY;
@@ -3915,6 +3929,9 @@ const ACTIONS = {
   resetSection: el => askResetSection(el.dataset.sec)
 };
 document.addEventListener('click', e => {
+  if(mode==='refDrug' && $id('refAliases')?.hidden===false && !e.target.closest('.ref-alias, .ref-alias-tip')){
+    setReferenceAliases(false);
+  }
   const el = e.target.closest('[data-act]');
   if(!el || el.disabled) return;
   const act = el.dataset.act, fn = ACTIONS[act];
@@ -4076,6 +4093,11 @@ document.addEventListener('keydown', e => {
       next.focus();
       return;
     }
+  }
+  if(e.key==='Escape' && $id('refAliases')?.hidden===false){
+    setReferenceAliases(false);
+    view.querySelector('.ref-alias-more').focus({preventScroll:true});
+    return;
   }
   if(e.key==='Escape'){ closeSheet(); return; }
   const t = e.target, field = t.dataset && t.dataset.field;
