@@ -1844,7 +1844,10 @@ function referenceForms(d, details){
   const forms = [[d[1], d[2]], ...details.additionalForms];
   return `<table class="ref-forms">
     <thead><tr><th scope="col">${FIELDS.dose}</th><th scope="col">${FIELDS.route}</th></tr></thead>
-    <tbody>${forms.map(([form, route]) => `<tr><td>${esc(form)}</td><td>${esc(route)}</td></tr>`).join('')}</tbody>
+    <tbody>${forms.map(([form, route]) => route
+      ? `<tr><td>${esc(form)}</td><td>${esc(route)}</td></tr>`
+      : `<tr><td colspan="2">${esc(form)}</td></tr>`
+    ).join('')}</tbody>
   </table>`;
 }
 function referenceFacts(details){
