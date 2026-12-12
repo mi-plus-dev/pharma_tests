@@ -1347,7 +1347,7 @@ const svgIcon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const MENU_ICON = {
   allCards: svgIcon('<rect x="8" y="5" width="8" height="14" rx="1.5"/><path d="M5 6H3v12h2m14-12h2v12h-2"/>'),
   cardBlocks: svgIcon('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
-  reference: `<span class="reference-info-badge">${svgIcon('<circle cx="12" cy="12" r="9"/><path d="M11 11h1.5v6m-2.2 0h4.2M12 7v.25"/>')}</span>`,
+  magnifier: svgIcon('<circle cx="10" cy="10" r="7.5"/><path d="m15.4 15.4 6.1 6.1"/>'),
   corrections: svgIcon('<path d="m9 12-6.5-6.5L6 2l6.5 6.5 M15.5 12l6 6-3.5 3.5-6-6 M5.5 8.5l2-2m8.6 13 2-2"/><path d="M2.5 21.5v-4L16.8 3.2a2.8 2.8 0 0 1 4 4L6.5 21.5z M16 4l4 4"/>'),
   recipeFolders: svgIcon('<path d="M7 6.5V4.8A1.8 1.8 0 0 1 8.8 3H14l2.4 2.3h3.8A1.8 1.8 0 0 1 22 7.1v8.4a1.8 1.8 0 0 1-1.8 1.8H8.8A1.8 1.8 0 0 1 7 15.5z M7 7.5H4.4a1.8 1.8 0 0 0-1.8 1.8v10.1a1.8 1.8 0 0 0 1.8 1.8h11.3a1.8 1.8 0 0 0 1.8-1.8v-2"/>'),
   folder: svgIcon('<path d="M2.5 6a2 2 0 0 1 2-2H9l3.2 3h7.3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z"/>'),
@@ -1646,7 +1646,7 @@ function viewMenu(){
       <div class="rx-rows">
         ${withReset('mistakes', row('data-act="go" data-mode="mistakes"', 'Работа над ошибками', 'corrections'))}
         ${row('data-act="go" data-mode="myrx"', 'Мои рецепты', 'recipeFolders')}
-        ${row('data-act="go" data-mode="reference"', 'Справочник', 'reference')}
+        ${row('data-act="go" data-mode="reference"', 'Справочник', 'magnifier')}
       </div>
     </section>
     ${footerHtml()}
