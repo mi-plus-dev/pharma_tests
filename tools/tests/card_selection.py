@@ -32,6 +32,46 @@ def native_touch(page, target, distance, *, hold=False):
         session.detach()
 
 
+def mouse_drag(page, target, distance):
+    box = target.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + distance, y, steps=5)
+    page.mouse.up()
+    page.wait_for_timeout(240)
+
+
+def verify_desktop(page):
+    page.set_viewport_size({"width": 1280, "height": 800})
+    name = page.locator("#f-latin")
+    name.click()
+    page.keyboard.press("End")
+    page.keyboard.press("ArrowLeft")
+    assert name.evaluate("e=>e.selectionStart") == len("Labetaloli") - 1
+    page.keyboard.press("Escape")
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate("cur().pos") == 1
+    page.locator("#f-dose").click()
+    page.keyboard.press("ArrowLeft")
+    expect(name).to_have_value("Labetaloli")
+    expect(page.locator("#f-dose")).not_to_be_focused()
+
+    mouse_drag(page, page.locator(".drug-name"), -52)
+    assert page.evaluate("cur().pos") == 1
+    assert not page.evaluate("String(getSelection())")
+    mouse_drag(page, page.locator(".wr-lab").last, 52)
+    assert page.evaluate("cur().pos") == 0
+    mouse_drag(page, page.locator("#primary"), -52)
+    assert page.evaluate("cur().pos") == 1
+    mouse_drag(page, page.locator('[data-act="prev"]'), -52)
+    assert page.evaluate("cur().pos") == 2
+    mouse_drag(page, page.locator(".drug-name"), 30)
+    assert page.evaluate("cur().pos") == 2
+    page.locator('[data-act="prev"]').click()
+    assert page.evaluate("cur().pos") == 1
+
+
 def verify(page, url, chromium):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -45,7 +85,9 @@ def verify(page, url, chromium):
     card = page.locator("article[data-swipe]")
     title = card.locator(".drug-name")
     assert title.evaluate("e=>getComputedStyle(e).userSelect!=='none'")
-    drag(page, title, -100)
+    drag(page, title, -30)
+    assert page.evaluate("cards.pos") == 0
+    drag(page, title, -52)
     assert page.evaluate("cards.pos") == 1
     drag(page, title, 100, hold=True)
     assert page.evaluate("cards.pos") == 1
@@ -92,6 +134,7 @@ def verify(page, url, chromium):
     expect(name).to_have_value("Labetaloli")
     page.reload()
     expect(name).to_have_value("Labetaloli")
+    verify_desktop(page)
     assert not errors, errors
 
 

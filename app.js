@@ -4104,7 +4104,8 @@ document.addEventListener('keydown', e => {
   if(kbEl && (e.target===kbEl || option)){
     if(e.key==='Escape'){
       e.preventDefault();
-      kbEl.focus({preventScroll:true});
+      if(!option && kbEl.dataset.field) kbEl.blur();
+      else kbEl.focus({preventScroll:true});
       kbBarHide();
       return;
     }
@@ -4127,8 +4128,27 @@ document.addEventListener('keydown', e => {
     view.querySelector('.ref-alias-more').focus({preventScroll:true});
     return;
   }
-  if(e.key==='Escape'){ closeSheet(); return; }
   const t = e.target, field = t.dataset && t.dataset.field;
+  if(e.key==='Escape'){
+    if(!closeSheet() && field) t.blur();
+    return;
+  }
+  if(e.key==='ArrowRight' || e.key==='ArrowLeft'){
+    if(e.defaultPrevented || e.shiftKey || sheetRoot.childElementCount || hasTextSelection()) return;
+    // В заполненном поле стрелки двигают курсор. Esc возвращает управление карточке.
+    if(t.isContentEditable || (t.closest('input, textarea, select') && !(field && !t.value))) return;
+    const card = view.querySelector('.card[data-swipe]');
+    if(!card || card.dataset.leaving) return;
+    const cfg = swipeConfig(), fwd = e.key==='ArrowRight';
+    if(!cfg || !(fwd ? cfg.canNext : cfg.canPrev)) return;
+    e.preventDefault();
+    if(e.repeat) return;
+    if(field) t.blur();
+    enterDir = fwd ? 1 : -1;
+    (fwd ? cfg.next : cfg.prev)();
+    enterDir = 0;
+    return;
+  }
   if(field){
     if(e.key!=='Enter') return;
     e.preventDefault();
@@ -4139,11 +4159,7 @@ document.addEventListener('keydown', e => {
   }
   if(t.id==='refQuery'){ if(e.key==='Enter'){ e.preventDefault(); t.blur(); } return; }
   if(sheetRoot.childElementCount || (t.closest && t.closest('input, textarea, select'))) return;
-  if(e.key==='ArrowRight' || e.key==='ArrowLeft'){
-    if(e.shiftKey || hasTextSelection()) return;
-    const cfg = swipeConfig(), fwd = e.key==='ArrowRight';
-    if(cfg && (fwd ? cfg.canNext : cfg.canPrev)){ e.preventDefault(); (fwd ? cfg.next : cfg.prev)(); }
-  } else if(e.key==='Enter'){
+  if(e.key==='Enter'){
     // на обычной кнопке Enter нажимает её саму; с варианта ответа или пустого места — главную кнопку
     // вариант ответа: ещё не выбранный выбирается нативным Enter, уже выбранный — подтверждает ответ
     if(t.closest && t.closest('button, a') && !(t.classList.contains('opt') && t.getAttribute('aria-pressed')==='true')) return;
@@ -4168,7 +4184,7 @@ function swipeConfig(){
   return {canPrev: S.pos>0, canNext: S.pos<S.order.length, prev, next: () => { const c = cur(); if(c && c.state[c.pos].checked) next(true); else skip(); }};
 }
 (function(){
-  const THRESH = 70, HOLD_MS = 350;
+  const SWIPE_DISTANCE = 48, FLICK_DISTANCE = 40, FLICK_MS = 160, HOLD_MS = 350;
   let startedAt = 0;
   let el = null, cfg = null, sx = 0, sy = 0, dx = 0, active = false, locked = false, pid = null, raf = 0, suppress = false;
   function frame(){
@@ -4180,30 +4196,40 @@ function swipeConfig(){
   }
   view.addEventListener('pointerdown', e => {
     if(!e.isPrimary){ end(false); return; }
-    if(e.button!==0 || hasTextSelection()) return;
+    if(e.button!==0 || e.shiftKey || hasTextSelection()) return;
     const card = e.target.closest('.card[data-swipe]');
-    if(!card || e.target.isContentEditable || e.target.closest('.kb-bar, select')) return;
-    if(e.pointerType!=='touch' && e.target.closest('input, textarea')) return;
-    // Мышью текст выделяют сразу, пальцем — после удержания.
-    if(e.pointerType==='mouse' && !e.target.closest('button') &&
-       Array.from(e.target.childNodes).some(node=>node.nodeType===Node.TEXT_NODE && node.textContent.trim())) return;
+    if(!card || card.dataset.leaving || e.target.isContentEditable || e.target.closest('.kb-bar, select')) return;
+    if(e.pointerType!=='touch' && e.target.matches('input, textarea') && e.target.value) return;
     startedAt = e.timeStamp;
     cfg = swipeConfig();
     if(!cfg) return;
     el = card; sx = e.clientX; sy = e.clientY; dx = 0; active = true; locked = false; pid = e.pointerId;
   });
-  view.addEventListener('pointermove', e => {
+  view.addEventListener('mousedown', e => {
+    if(!active || !el.contains(e.target) || e.button!==0) return;
+    // Двойной щелчок выделяет слово, одиночный позволяет тянуть за надпись.
+    if(e.detail>1){ end(false); return; }
+    if(!e.target.closest('input, textarea, button, summary, a')){
+      e.preventDefault();
+      if(el.contains(document.activeElement)) document.activeElement.blur();
+    }
+  });
+  view.addEventListener('dragstart', e => {
+    if(active && el.contains(e.target)) e.preventDefault();
+  });
+  document.addEventListener('pointermove', e => {
     if(!active || e.pointerId!==pid) return;
-    if(hasTextSelection() || (!locked && e.timeStamp-startedAt>=HOLD_MS)){
+    if(!el.isConnected || hasTextSelection() || (e.pointerType!=='mouse' && !locked && e.timeStamp-startedAt>=HOLD_MS)){
       end(false);
       return;
     }
     const mx = e.clientX - sx, my = e.clientY - sy;
     if(!locked){
       if(Math.abs(my)>10 && Math.abs(my)>Math.abs(mx)){ active = false; return; } // вертикальная прокрутка
-      if(Math.abs(mx)>10 && Math.abs(mx)>Math.abs(my)*1.2){
+      if(Math.abs(mx)>7 && Math.abs(mx)>Math.abs(my)*1.2){
         locked = true;
         try{ el.setPointerCapture(pid); }catch{}
+        el.classList.add('is-dragging');
         el.style.transition = 'none';
       } else return;
     }
@@ -4216,17 +4242,19 @@ function swipeConfig(){
     active = false;
     if(!locked) return; // это был обычный тап — кнопки работают как обычно
     locked = false;
+    el.classList.remove('is-dragging');
     if(raf){ cancelAnimationFrame(raf); raf = 0; }
     try{ el.releasePointerCapture(pid); }catch{}
     suppress = true;
     setTimeout(() => { suppress = false; }, 60);
     el.style.transition = 'transform .2s ease, opacity .2s ease';
-    const dir = commit && dx<=-THRESH && cfg.canNext ? 1 : commit && dx>=THRESH && cfg.canPrev ? -1 : 0;
+    const dir = commit && dx<0 && cfg.canNext ? 1 : commit && dx>0 && cfg.canPrev ? -1 : 0;
     if(dir){
       const move = dir>0 ? cfg.next : cfg.prev;
       const card = el;
       const input = document.activeElement;
       if(card.contains(input) && input.matches('input, textarea')) input.blur();
+      card.dataset.leaving = '1';
       card.style.pointerEvents = 'none';
       card.style.transform = `translateX(${dir>0 ? -120 : 120}%) rotate(${dir>0 ? -10 : 10}deg)`;
       card.style.opacity = '0';
@@ -4243,8 +4271,14 @@ function swipeConfig(){
   }
   view.addEventListener('contextmenu', () => end(false));
   document.addEventListener('selectionchange', () => { if(active && hasTextSelection()) end(false); });
-  view.addEventListener('pointerup', e => { if(e.pointerId===pid) end(!hasTextSelection()); });
-  view.addEventListener('pointercancel', e => { if(e.pointerId===pid) end(false); });
+  document.addEventListener('pointerup', e => {
+    if(!active || e.pointerId!==pid) return;
+    dx = e.clientX - sx;
+    const threshold = e.timeStamp-startedAt < FLICK_MS ? FLICK_DISTANCE : SWIPE_DISTANCE;
+    end(Math.abs(dx)>=threshold && !hasTextSelection());
+  });
+  document.addEventListener('pointercancel', e => { if(e.pointerId===pid) end(false); });
+  window.addEventListener('blur', () => end(false));
   view.addEventListener('click', e => { if(suppress){ e.stopPropagation(); e.preventDefault(); } }, true);
 })();
 
