@@ -1559,7 +1559,7 @@ function viewHowTo(){
 
 function rxRow(attrs, title, icon){
   return `<button class="rx-row" type="button" ${attrs}>
-      <span class="rx-lbl">${title}</span>${menuIcon(icon)}<span class="rx-go" aria-hidden="true">${ICON.chevron}</span></button>`;
+      ${menuIcon(icon)}<span class="rx-lbl">${title}</span><span class="rx-go" aria-hidden="true">${ICON.chevron}</span></button>`;
 }
 // Экран «Тесты»: зачёты по семестрам, экзамен и карточки по темам
 function viewTests(){
