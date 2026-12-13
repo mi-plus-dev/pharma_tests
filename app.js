@@ -1344,17 +1344,11 @@ const view = document.getElementById('view');
 const $id = id => document.getElementById(id);
 
 const svgIcon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const MENU_ICON = {
-  allCards: svgIcon('<rect x="8" y="5" width="8" height="14" rx="1.5"/><path d="M5 6H3v12h2m14-12h2v12h-2"/>'),
-  cardBlocks: svgIcon('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
-  magnifier: svgIcon('<circle cx="10" cy="10" r="7.5"/><path d="m15.4 15.4 6.1 6.1"/>'),
-  corrections: svgIcon('<path d="m9 12-6.5-6.5L6 2l6.5 6.5 M15.5 12l6 6-3.5 3.5-6-6 M5.5 8.5l2-2m8.6 13 2-2"/><path d="M2.5 21.5v-4L16.8 3.2a2.8 2.8 0 0 1 4 4L6.5 21.5z M16 4l4 4"/>'),
-  recipeFolders: svgIcon('<path d="M7 6.5V4.8A1.8 1.8 0 0 1 8.8 3H14l2.4 2.3h3.8A1.8 1.8 0 0 1 22 7.1v8.4a1.8 1.8 0 0 1-1.8 1.8H8.8A1.8 1.8 0 0 1 7 15.5z M7 7.5H4.4a1.8 1.8 0 0 0-1.8 1.8v10.1a1.8 1.8 0 0 0 1.8 1.8h11.3a1.8 1.8 0 0 0 1.8-1.8v-2"/>'),
-  folder: svgIcon('<path d="M2.5 6a2 2 0 0 1 2-2H9l3.2 3h7.3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z"/>'),
-};
+function menuIcon(name){
+  return `<svg class="menu-icon" viewBox="0 0 100 100" aria-hidden="true"><use href="icons/navigation.svg#${name}"/></svg>`;
+}
 const ICON = {
   close: svgIcon('<path d="M6 6l12 12M18 6 6 18"/>'),
-  choice: svgIcon('<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.4"/><path d="M3.3 12.2l1.4 1.4 2.6-2.8"/><circle cx="5" cy="18" r="1.4"/>'),
   pen:    svgIcon('<path d="M4 20h4L19.3 8.7a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 7.5l3 3"/>'),
   cards:  svgIcon('<rect x="3.5" y="7.5" width="12.5" height="13" rx="2.5"/><path d="M8 4.5h9.5A2.5 2.5 0 0 1 20 7v10"/>'),
   target: svgIcon('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/>'),
@@ -1398,7 +1392,7 @@ function tile(o){
   const attrs = `data-mode="${o.m}"${o.i!=null ? ` data-i="${o.i}"` : ''}`;
   return `<div class="tile-wrap">
     <button class="tile" type="button" data-act="${o.act || 'go'}" ${attrs}>
-      <span class="tile-icon">${o.icon}</span>
+      ${menuIcon(o.icon)}
       <span class="tile-body"><span class="tile-title">${o.title}</span>${o.desc ? `<span class="tile-desc">${o.desc}</span>` : ''}${o.meta ? `<span class="tile-meta">${o.meta}</span>` : ''}</span>
     </button>${o.reset ? resetButton(`data-act="reset" ${attrs}`, o.reset) : ''}
   </div>`;
@@ -1564,20 +1558,17 @@ function viewHowTo(){
 }
 
 function rxRow(attrs, title, icon){
-  const illustration = MENU_ICON[icon]
-    ? `<span class="rx-glyph" aria-hidden="true">${MENU_ICON[icon]}</span>`
-    : `<span class="rx-ico rx-i-${icon}" aria-hidden="true"></span>`;
   return `<button class="rx-row" type="button" ${attrs}>
-      <span class="rx-lbl">${title}</span>${illustration}<span class="rx-go" aria-hidden="true">${ICON.chevron}</span></button>`;
+      <span class="rx-lbl">${title}</span>${menuIcon(icon)}<span class="rx-go" aria-hidden="true">${ICON.chevron}</span></button>`;
 }
 // Экран «Тесты»: зачёты по семестрам, экзамен и карточки по темам
 function viewTests(){
   setTop({back:'Меню', title:'Тесты'});
   const row = rxRow;
   const exams = [
-    withReset('sem0', row('data-act="openSemTest" data-i="0"', 'I семестр', 'r1')),
-    withReset('sem1', row('data-act="openSemTest" data-i="1"', 'II семестр', 'r2')),
-    withReset('exam', row('data-act="go" data-mode="exam"', 'Экзамен', 'cad'))
+    withReset('sem0', row('data-act="openSemTest" data-i="0"', 'I семестр', 'semester-1')),
+    withReset('sem1', row('data-act="openSemTest" data-i="1"', 'II семестр', 'semester-2')),
+    withReset('exam', row('data-act="go" data-mode="exam"', 'Экзамен', 'tests'))
   ].join('');
   return `<header class="page-head"><h1>Тесты</h1></header>
     <div class="rx-rows">
@@ -1589,8 +1580,8 @@ function viewCardsMenu(){
   return `<header class="page-head card-list-head"><h1>Карточки</h1></header>
     ${cardSpoilerSetting()}
     <div class="rx-rows">
-      ${rxRow('data-act="openCardSet" data-key="all"', 'Все карточки', 'allCards')}
-      ${withReset('cardBlocks', rxRow('data-act="go" data-mode="groupList"', 'Карточки по блокам', 'cardBlocks'))}
+      ${rxRow('data-act="openCardSet" data-key="all"', 'Все карточки', 'all-cards')}
+      ${withReset('cardBlocks', rxRow('data-act="go" data-mode="groupList"', 'Карточки по блокам', 'card-blocks'))}
     </div>`;
 }
 function viewFavorites(){
@@ -1598,8 +1589,8 @@ function viewFavorites(){
   const total = favoriteItems().length;
   return `<header class="page-head"><h1>Избранное</h1>${total ? `<p>${count(total)}</p>` : ''}</header>
     ${total ? `<div class="rx-rows">
-      ${rxRow('data-act="openCardSet" data-key="fav"', 'Избранные карточки', 'book')}
-      ${rxRow('data-act="go" data-mode="favoriteTests"', 'Избранные тесты', 'cad')}
+      ${rxRow('data-act="openCardSet" data-key="fav"', 'Избранные карточки', 'cards')}
+      ${rxRow('data-act="go" data-mode="favoriteTests"', 'Избранные тесты', 'tests')}
     </div>` : '<div class="empty"><p>Нажмите звёздочку на карточке или в тесте, чтобы добавить сюда первый препарат.</p></div>'}`;
 }
 function viewFavoriteTests(){
@@ -1611,8 +1602,8 @@ function viewFavoriteTests(){
   };
   return `<header class="page-head"><h1>Избранные тесты</h1>${pool.length ? `<p>В избранном ${count(pool.length)}</p>` : ''}</header>
     ${pool.length ? `<div class="list">
-      ${format('favQuiz', ICON.choice, 'Тест', 'Выберите дозу, путь введения и группу.')}
-      ${format('favWrite', ICON.pen, 'Впиши сам', WRITE_MODE_DESCRIPTION)}
+      ${format('favQuiz', 'choice', 'Тест', 'Выберите дозу, путь введения и группу.')}
+      ${format('favWrite', 'write', 'Впиши сам', WRITE_MODE_DESCRIPTION)}
     </div>` : `<div class="empty"><p>Нажмите звёздочку на карточке или в тесте, чтобы добавить препарат сюда.</p></div>`}`;
 }
 
@@ -1636,17 +1627,17 @@ function viewMenu(){
     <section class="rx-menu-group" aria-labelledby="rx-menu-primary">
       <h2 class="rx-menu-label" id="rx-menu-primary">Главное</h2>
       <div class="rx-rows">
-        ${row('data-act="howWrite"', 'Как писать рецепты', 'clip')}
-        ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'book')}
-        ${row('data-act="go" data-mode="tests"', 'Тесты', 'cad')}
+        ${row('data-act="howWrite"', 'Как писать рецепты', 'guide')}
+        ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'cards')}
+        ${row('data-act="go" data-mode="tests"', 'Тесты', 'tests')}
       </div>
     </section>
     <section class="rx-menu-group" aria-labelledby="rx-menu-other">
       <h2 class="rx-menu-label" id="rx-menu-other">Другое</h2>
       <div class="rx-rows">
         ${withReset('mistakes', row('data-act="go" data-mode="mistakes"', 'Работа над ошибками', 'corrections'))}
-        ${row('data-act="go" data-mode="myrx"', 'Мои рецепты', 'recipeFolders')}
-        ${row('data-act="go" data-mode="reference"', 'Справочник', 'magnifier')}
+        ${row('data-act="go" data-mode="myrx"', 'Мои рецепты', 'recipes')}
+        ${row('data-act="go" data-mode="reference"', 'Справочник', 'reference')}
       </div>
     </section>
     ${footerHtml()}
@@ -1676,16 +1667,16 @@ function viewSemMenu(){
   };
   return `<header class="page-head"><h1>${name}</h1><p>В зачёте ${n} ${plural(n,'рецепт','рецепта','рецептов')}.</p></header>
     <div class="list">${
-      one('semQuiz', ICON.choice, 'Тест', 'Выбираете дозу, путь введения и группу.')}${
-      one('semWrite', ICON.pen, 'Впиши сам', WRITE_MODE_DESCRIPTION)}
+      one('semQuiz', 'choice', 'Тест', 'Выбираете дозу, путь введения и группу.')}${
+      one('semWrite', 'write', 'Впиши сам', WRITE_MODE_DESCRIPTION)}
     </div>`;
 }
 function viewExam(){
   setTop({back:'Тесты', title:'Экзамен'});
   return `<header class="page-head"><h1>Экзамен</h1></header>
     <div class="list">${
-      tile({m:'examQuiz',  icon:ICON.choice, title:'Тест',       desc:'Выбираете дозу, путь введения и группу.'})}${
-      tile({m:'examWrite', icon:ICON.pen,    title:'Впиши сам',  desc:WRITE_MODE_DESCRIPTION})}
+      tile({m:'examQuiz',  icon:'choice', title:'Тест',       desc:'Выбираете дозу, путь введения и группу.'})}${
+      tile({m:'examWrite', icon:'write',    title:'Впиши сам',  desc:WRITE_MODE_DESCRIPTION})}
     </div>`;
 }
 // Объём: все рецепты подряд или по частям (темам)
@@ -1696,9 +1687,9 @@ function viewExamScope(){
   const S = sess[kind], p = progressOf(S);
   return `<header class="page-head"><h1>${title}</h1><p>Сколько рецептов проходить за раз?</p></header>
     <div class="list">${
-      tile({m:kind, icon:ICON.cards, title:`Все ${EXAM_ITEMS.length} ${plural(EXAM_ITEMS.length,'рецепт','рецепта','рецептов')}`, desc:'Весь экзамен одним кругом, в случайном порядке.',
+      tile({m:kind, icon:'cards', title:`Все ${EXAM_ITEMS.length} ${plural(EXAM_ITEMS.length,'рецепт','рецепта','рецептов')}`, desc:'Весь экзамен одним кругом, в случайном порядке.',
         meta:chip(p), reset: p && 'Сбросить прогресс'})}${
-      tile({m:isQuiz ? 'studyList' : 'writeBlockList', icon:ICON.pen, title:'По частям', desc:'По одному тематическому блоку.',
+      tile({m:isQuiz ? 'studyList' : 'writeBlockList', icon:'write', title:'По частям', desc:'По одному тематическому блоку.',
         meta:`<span>${BLOCKS.length} ${plural(BLOCKS.length,'блок','блока','блоков')}</span>`})}
     </div>`;
 }
@@ -1743,8 +1734,8 @@ function viewMistakes(){
   };
   return head + `
     <div class="list">
-      ${sTile('mistakesQuiz', ICON.choice, 'Тест')}
-      ${sTile('mistakesWrite', ICON.pen, 'Впиши сам')}
+      ${sTile('mistakesQuiz', 'choice', 'Тест')}
+      ${sTile('mistakesWrite', 'write', 'Впиши сам')}
     </div>
     <h2 class="section-title">${count(items.length)} в списке</h2>
     <div class="rows">${items.map(d => {
@@ -2875,9 +2866,9 @@ function viewMyGroup(){
       <button class="btn btn-secondary my-new" type="button" data-act="myGrpAdd">Добавить из моих рецептов</button>
     </div>
     ${pool.length ? `<div class="list folder-modes">${
-      tl('grpQuiz', ICON.choice, 'Тест')}${
-      tl('grpWrite', ICON.pen, 'Впиши сам')}${
-      tile({act:'myGrpTest', m:'groupCards', i:g.id, icon:ICON.cards, title:'Карточки'})}
+      tl('grpQuiz', 'choice', 'Тест')}${
+      tl('grpWrite', 'write', 'Впиши сам')}${
+      tile({act:'myGrpTest', m:'groupCards', i:g.id, icon:'cards', title:'Карточки'})}
     </div>` : ''}
     ${rows ? `<section class="folder-recipes"><h2 class="label my-rows-h">Рецепты в папке · ${inside.length}</h2>${rows}</section>` : ''}`;
 }
@@ -2925,7 +2916,7 @@ function myGrpRemove(id){
 function myGrpListHtml(){
   const gs = myGrpLoad(), rs = myrxLoad();
   const rows = gs.map(g => { const n = rs.filter(r => r.tests.includes('g_' + g.id)).length;
-    return `<div class="my-grp"><button class="my-grp-t my-grp-open" type="button" data-act="myGrpOpen" data-g="${esc(g.id)}">${MENU_ICON.folder}<span><b>${esc(g.name)}</b><small>${n ? myrxRecipes(n) : 'Пока пусто'}</small></span></button>
+    return `<div class="my-grp"><button class="my-grp-t my-grp-open" type="button" data-act="myGrpOpen" data-g="${esc(g.id)}">${menuIcon('folder-compact')}<span><b>${esc(g.name)}</b><small>${n ? myrxRecipes(n) : 'Пока пусто'}</small></span></button>
       <button class="my-grp-b" type="button" data-act="myGrpEdit" data-g="${esc(g.id)}" aria-label="Переименовать папку «${esc(g.name)}»">${ICON.pen}</button>
       <button class="my-grp-b" type="button" data-act="myGrpDel" data-g="${esc(g.id)}" aria-label="Удалить папку «${esc(g.name)}»">${MYRX_ICO.trash}</button></div>`; }).join('');
   return `<div class="my-groups"><div class="my-grp-head"><h2>Папки</h2><button class="my-linkbtn" type="button" data-act="myGrpNew">+ Новая папка</button></div>${rows}</div>`;

@@ -34,11 +34,10 @@ html[data-theme="dark"]{
   --shadow:none;
   --shadow-sm:none;
 
-  --icon:#5BA3DB;   /* цвет иконок на кнопках */
+  --icon:#5BA3DB;
+  --icon-face:#EBB85E;
+  --icon-shadow:#1D2925;
 }
-
-/* Иконки на кнопках главного экрана — сине-бирюзовые */
-html[data-theme="dark"] .rx-ico,html[data-theme="dark"] .rx-glyph{color:var(--icon);opacity:1}
 
 /* Рамки скрыты в тёмной теме; клавиатурный фокус остаётся видимым.
    Приоритет нужен для кнопок диагностики и анимированных ответов. */
