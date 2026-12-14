@@ -38,7 +38,6 @@ html[data-theme="dark"]{
   --icon:#5BA3DB;
   --icon-face:var(--icon);
   --icon-glyph:var(--ink);
-  --icon-outline:#303D34;
   --icon-shadow:#1D2925;
 }
 
