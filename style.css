@@ -652,14 +652,19 @@ html:not([data-theme="dark"]) .blank{border:2px solid var(--edge)}
 .rxd .side{margin-inline-start:auto;color:var(--red)}
 .rxd .gap{color:var(--red)}
 /* Разбор ответа в режиме «Впиши сам» */
-.wr-compare{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left;font-size:14px;font-weight:550;line-height:1.4;overflow-wrap:anywhere}
+.wr-compare{--wr-inset:9px;width:100%;margin-bottom:6px;table-layout:fixed;border-collapse:separate;border-spacing:0;text-align:left;font-size:14px;font-weight:550;line-height:1.4;overflow-wrap:anywhere}
 .wr-compare caption{text-align:left;font-size:17px;font-weight:700;margin:3px 0 12px}
 .wr-compare th,.wr-compare td{padding:0;text-align:left;vertical-align:top}
 .wr-compare th{font-size:13px;font-weight:500;color:var(--muted)}
 .wr-compare thead th{padding-bottom:9px;font-weight:600}
-.wr-compare tbody th{border-top:1px solid var(--line);padding:11px 0 5px}
-.wr-compare td{padding-bottom:11px}
-.wr-compare td:first-child:not([colspan]){padding-right:6px}
+.wr-correct{--answer-tint:color-mix(in srgb,var(--answer-ok) 8%,transparent)}
+.wr-incorrect{--answer-tint:color-mix(in srgb,var(--answer-no) 9%,transparent)}
+.wr-compare thead th:first-child{padding-left:var(--wr-inset)}
+.wr-compare tbody th{padding-top:6px}
+.wr-compare tbody th span{display:block;width:50%;padding:8px var(--wr-inset) 4px;background:var(--answer-tint);border-radius:10px 10px 0 0}
+.wr-compare td{padding-bottom:9px}
+.wr-compare td:first-child:not([colspan]){padding-inline:var(--wr-inset);background:var(--answer-tint);border-radius:0 0 10px 10px}
+.wr-compare .wr-note{padding:5px 0 0}
 .wr-compare :is(th,td):nth-child(2){padding-left:6px;color:var(--answer-ok)}
 .wr-given,.wr-legacy{display:flex;align-items:flex-start;gap:6px}
 .wr-given>span:last-child{min-width:0}
@@ -674,13 +679,15 @@ html:not([data-theme="dark"]) .blank{border:2px solid var(--edge)}
 .wr-back .actions svg{width:18px;height:18px;transform:rotate(-90deg)}
 .wr-back .actions .btn-secondary svg{transform:rotate(90deg)}
 @media (max-width:365px){
-  .wr-compare{font-size:13.5px}
+  .wr-compare{--wr-inset:6px;font-size:13.5px}
+}
+@media (max-width:405px){
   .wr-given{display:block}
   .wr-given .wr-mark{display:inline-grid;vertical-align:-4px;margin:0 4px 0 0}
 }
 @media (max-height:720px){
   .wr-compare caption{margin:0 0 8px}
-  .wr-compare tbody th{padding:8px 0 4px}
+  .wr-compare tbody th span{padding-block:6px 3px}
   .wr-compare td{padding-bottom:8px}
 }
 @media (prefers-reduced-motion:reduce){.card.wr-flip-in{animation:none}}

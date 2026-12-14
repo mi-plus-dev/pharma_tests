@@ -2032,8 +2032,8 @@ function wrComparison(d, st){
   return `<table class="wr-compare">
     <caption>Проверка</caption>
     <thead><tr><th scope="col">Ваш ответ</th><th scope="col">Правильно</th></tr></thead>
-    ${fields.map(([label, ok, typed, right, note]) => `<tbody>
-      <tr><th scope="rowgroup" colspan="2">${label}</th></tr>
+    ${fields.map(([label, ok, typed, right, note]) => `<tbody class="${ok ? 'wr-correct' : 'wr-incorrect'}">
+      <tr><th scope="rowgroup" colspan="2"><span>${label}</span></th></tr>
       <tr>
         <td><div class="wr-given">${wrMark(ok)}<span>${esc(String(typed).trim() || '—')}</span></div></td>
         <td>${esc(right)}</td>

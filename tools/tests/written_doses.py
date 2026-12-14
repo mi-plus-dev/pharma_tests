@@ -53,6 +53,11 @@ def verify(page, url):
             [latin, dose, page.evaluate("grpText(cur().order[cur().pos])")]
         )
         dose_row = comparison.locator("tbody").nth(1)
+        expect(dose_row).to_have_class("wr-correct" if valid else "wr-incorrect")
+        colors = dose_row.locator("td:not([colspan])").evaluate_all(
+            "cells => cells.map(cell => getComputedStyle(cell).backgroundColor)"
+        )
+        assert colors[0] != colors[1] and colors[1] == "rgba(0, 0, 0, 0)", colors
         expect(dose_row.locator(".wr-given")).to_have_text(dose if valid else "−" + dose)
         expect(dose_row.locator(".wr-mark")).to_have_attribute("aria-label", "Верно" if valid else "Неверно")
         assert page.evaluate("cur().state[cur().pos].doseOk") == valid, name
