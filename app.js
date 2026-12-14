@@ -51,7 +51,6 @@ let curGrp = '';   // открытая группа
 const EXAM_ITEMS = DB.filter(d => !MY_SET.has(d) || MY_EXAM.has(d));   // пул «Экзамена» и «Впиши сам»
 
 const allRoutes = [...new Set(DB.map(d=>d[2]))];
-const allGroups = [...new Set(DB.map(d=>d[3]))];
 // Вторая (и далее) группа препарата — необязательный 6-й элемент строки DB: ["группа", …]
 const grpExtra = d => d[5] || [];
 const grpText = d => [d[3], ...grpExtra(d)].join(' / ');
@@ -199,67 +198,6 @@ const GROUP_CLUSTERS = [
   ["Антитиреоидные","Гормоны"],
   ["Энтеросорбенты","Слабительные","Антихолинэстеразные средства"]
 ];
-// Неверные варианты: берём 2 из самых близких групп (чем меньше и теснее общий кластер, тем выше вес), остальное — запасной вариант
-function pickGroup(correct, avoid=[]){
-  const score = new Map();
-  for(const cl of GROUP_CLUSTERS){
-    if(!cl.includes(correct)) continue;
-    for(const g of cl) if(g!==correct && !avoid.includes(g)) score.set(g, (score.get(g)||0)+1/(cl.length-1));
-  }
-  const ranked = shuffle([...score.keys()]).sort((a,b)=>score.get(b)-score.get(a));
-  let wrong = shuffle(ranked.slice(0,3)).slice(0,2);
-  if(wrong.length<2){
-    const rest = shuffle(allGroups.filter(g=>g!==correct && !avoid.includes(g) && !wrong.includes(g)));
-    wrong = wrong.concat(rest.slice(0,2-wrong.length));
-  }
-  return shuffle([correct, ...wrong]);
-}
-function pick3(correct, pool){
-  const others = [...new Set(pool.filter(x=>x!==correct))];
-  const wrong = shuffle(others).slice(0,2);
-  return shuffle([correct, ...wrong]);
-}
-// Грубая категория формы по пути введения — чтобы варианты дозы не были все «на один вид»
-// (иначе по формату записи, напр. одни таблетки, путь введения угадывается без знания препарата)
-function routeCategory(route){
-  route = String(route).split(',')[0].trim();
-  if(route==='внутрь' || route==='сублингвально') return 'oral';
-  if(route==='в/м' || route==='в/в' || route==='п/к') return 'injection';
-  return 'other'; // местно, капли, ректально, интраназально, назально, ингаляционно
-}
-// Дистрактор не должен повторять часть верной дозы («1% 5 мл; 0,1% 1 мл» и «0,1% 1 мл» — оба верны по смыслу)
-function doseSegs(s){ return doseVariants(s).map(doseCanon).filter(x => /[^\d.\s]/.test(x)); }
-function doseOverlap(a, b){ const sb = doseSegs(b); return doseSegs(a).some(x => sb.includes(x)); }
-// 2 неверных варианта дозы: один — из ТОЙ ЖЕ категории формы, что и верный, другой — из другой.
-// Если брать оба из другой категории, верная доза — единственная «своей» формы, и её видно по пути введения.
-function pick3Dose(correctDose, correctRoute){
-  const cat = routeCategory(correctRoute);
-  const sameCat = [], otherCat = [];
-  for(const d of DB){
-    if(d[1] === correctDose || doseOverlap(d[1], correctDose)) continue;
-    if(routeCategory(d[2]) === cat) sameCat.push(d[1]);
-    else otherCat.push(d[1]);
-  }
-  // одна и та же строка дозы бывает у препаратов разных категорий — в «другую» её не берём, иначе будет дубль
-  const same = shuffle([...new Set(sameCat)]), other = shuffle([...new Set(otherCat)].filter(x => !sameCat.includes(x)));
-  const wrong = [];
-  if(same.length) wrong.push(same[0]);
-  if(other.length) wrong.push(other[0]);
-  for(const x of shuffle([...same.slice(1), ...other.slice(1)])){ if(wrong.length>=2) break; if(!wrong.includes(x)) wrong.push(x); }
-  return shuffle([correctDose, ...wrong.slice(0,2)]);
-}
-// Пути введения: вариант, состоящий из части способов верного («в/м» при верном «в/м, п/к») или включающий верный
-// («внутрь, в/в» при верном «внутрь»), двусмыслен, поэтому в дистракторы не берётся
-function pick3Route(correct, pool){
-  const parts = s => String(s).split(',').map(x => x.trim()).filter(Boolean);
-  const cp = parts(correct);
-  const overlaps = x => { const xp = parts(x); return xp.every(p => cp.includes(p)) || cp.every(p => xp.includes(p)); };
-  const others = [...new Set(pool.filter(x => x!==correct))];
-  const clean = shuffle(others.filter(x => !overlaps(x)));
-  const wrong = clean.slice(0,2);
-  if(wrong.length<2) wrong.push(...shuffle(others.filter(x => !wrong.includes(x))).slice(0, 2-wrong.length));
-  return shuffle([correct, ...wrong]);
-}
 
 /* =========================================================
    ПРОВЕРКА ВПИСАННЫХ ОТВЕТОВ («Впиши сам»)
@@ -288,22 +226,6 @@ function normalizeAnswer(s){
     .replace(/[«»"']/g,'')
     .replace(/\s+/g,' ')
     .trim();
-}
-// Дозы с несколькими вариантами («0,5; 0,25 таб.», «0,1; 0,2 капс.; 0,1 таб.») — достаточно ввести ЛЮБОЙ один.
-// Для сегмента без формы (напр. «0,5») форма берётся из ближайшего следующего сегмента («0,5 таб.»).
-function doseVariants(correct){
-  return [...new Set([String(correct), ...rxSegments(correct)])];
-}
-// Каноническая запись для отбора разных вариантов в тесте с выбором ответа.
-function doseCanon(s){
-  return String(s||'').toLowerCase().replace(/ё/g,'е')
-    .replace(/[«»"']/g,'')
-    .replace(/,/g,'.')
-    .replace(/(^|\s)(\d{1,3})\s(\d{3})\s(\d{3})(?!\d)/g,'$1$2$3$4')
-    .replace(/(^|\s)(\d{1,3})\s+(?=000(?!\d))/g,'$1$2')
-    .replace(/\.(?!\d)/g,' ')
-    .replace(/(^|\s)ме(?=[\s/]|$)/g,'$1ед')
-    .replace(/\s+/g,' ').trim();
 }
 // В рецептурной записи масса без обозначения единицы указана в граммах.
 const DOSE_WORDS = new Map([
@@ -681,10 +603,152 @@ function depthOf(m){ let d = 0; const seen = {}; while(m && m!=='menu' && !seen[
 
 /* --- Состояние одного вопроса --- */
 const CATS = ['dose', 'route', 'group'];
-const rightOf = d => ({dose:d[1], route:d[2], group:d[3]});
-function optsFor(cat, d){
-  return cat==='dose' ? pick3Dose(d[1], d[2]) : cat==='route' ? pick3Route(d[2], allRoutes) : pickGroup(d[3], grpExtra(d));
+// В тесте показываем одну форму и один подходящий путь из справочника.
+// Если в учебном рецепте выбрана не первая форма или группа, используем её.
+// Остальные значения остаются в справочнике и никогда не служат ошибочными вариантами.
+const QUIZ_EXAMPLE = new Map([
+  ['Баралгин', {dose:'50% 5 мл', route:'в/в'}],
+  ['Азитромицин', {dose:'0,5 таб.', group:'Азалиды'}],
+  ['Гентамицин', {dose:'4% 2 мл'}],
+  ['Курантил', {group:'Антиагреганты'}],
+  ['Кордиамин', {dose:'25% 2 мл'}],
+  ['Диазепам', {dose:'0,5% 2 мл', route:'в/м'}],
+  ['Леводопа', {dose:'0,25 таб.'}],
+  ['Мукалтин', {group:'Отхаркивающие'}],
+  ['Эуфиллин', {dose:'2,4% 10 мл'}],
+  ['Окситоцин', {route:'в/в'}],
+  ['Мексидол', {group:'Антиоксиданты'}],
+  ['Имудон', {route:'рассасывание в полости рта'}],
+  ['Полиоксидоний', {dose:'0,006 г (пор. д/р-ра)', route:'в/в'}],
+  ['Ново-рапид', {dose:'100 ЕД/мл 3 мл'}],
+  ['Лидокаин', {route:'инфильтрационно'}],
+  ['Новокаин', {dose:'0,5% 5 мл', route:'инфильтрационно'}],
+  ['Атропина сульфат', {dose:'0,1% 1 мл', route:'в/м'}],
+  ['Налоксон', {dose:'0,4% 1 мл'}]
+]);
+function quizRoutes(s){
+  // Не разрываем сокращения «в/в», «в/м» и «п/к».
+  return String(s).replace(/([вп])\s*\/\s*([вмк])(?=$|[^а-яё])/gi, '$1/$2')
+    .split(/[,;|+\n]|\s+(?:и|или|либо)\s+|\s+\/\s+|\/(?=[а-яё]{2}|[вп]\/)/i)
+    .map(x=>x.trim()).filter(Boolean);
 }
+function quizGroups(s){
+  return String(s).split(/[,;]|\s+\/\s+/).map(x=>x.trim()).filter(Boolean);
+}
+function rightOf(d){
+  const example = QUIZ_EXAMPLE.get(d[0]) || {};
+  const choose = (list, preferred) => list.includes(preferred) ? preferred : list[0];
+  const groups = quizGroups(d[3]);
+  const preferredGroup = example.group && groups.some(g=>groupKey(g)===groupKey(example.group));
+  return {
+    dose: choose(rxSegments(d[1]), example.dose) || d[1],
+    route: choose(quizRoutes(d[2]), example.route) || d[2],
+    group: preferredGroup ? example.group : groups[0] || d[3]
+  };
+}
+
+// Варианты для встроенных вопросов не зависят от произвольного текста в «Моих рецептах».
+const quizPool = DB.slice(0, BASE_LEN).map(rightOf);
+const routeAliases = {
+  'внутрь': /внутрь|пероральн|через рот/i,
+  'в/м': /в\s*\/\s*м|внутримышеч|парентеральн/i,
+  'в/в': /в\s*\/\s*в|внутривен|капельно|инфузи|парентеральн/i,
+  'п/к': /п\s*\/\s*к|подкож|под кожу|парентеральн/i,
+  'сублингвально': /сублингв|под язык|рассасыва|полости рта/i,
+  'ректально': /ректальн|прямую кишку/i,
+  'ингаляционно': /ингаляц|аэрозол|вдох/i,
+  'интраназально': /назальн|в нос|капли|местно/i
+};
+const routePool = Object.keys(routeAliases);
+function routeExclusions(d){
+  // Описание может упоминать другие формы. Это повод исключить отвлекающий
+  // вариант, но не назначать его правильным для конкретной формы.
+  const extra = REFERENCE_DETAILS[d[0]]?.additionalForms || [];
+  const recipe = hasOwn(RX_DATA,d[0]) ? RX_DATA[d[0]] : [];
+  const text = [d[2], ...extra.map(([,route])=>route), INFO[d[0]]?.k,
+    ...recipe.map(([line])=>line)].join(' ');
+  return new Set(routePool.filter(r=>routeAliases[r].test(text)));
+}
+function routeCategory(route){
+  if(route==='внутрь' || route==='сублингвально') return 'oral';
+  if(INJ_ROUTE.has(route) || route.startsWith('в/в')) return 'injection';
+  return 'other';
+}
+// Не предлагаем два написания одной дозы, в том числе с разными единицами МЕ/ЕД.
+function doseKey(s){
+  const text = joinDoseThousands(doseText(s)), parsed = doseAmounts(text);
+  return parsed ? parsed.amounts.map(a=>a.value+(a.unit || 'г')).join(' ') : text;
+}
+const dosePool = quizPool.map(({dose,route})=>({dose, key:doseKey(dose), cat:routeCategory(route)}));
+const doseKeys = new Map(dosePool.map(x=>[x.dose,x.key]));
+const groupPool = [...new Set(quizPool.map(x=>x.group))];
+const quizClusters = GROUP_CLUSTERS.map(cluster=>cluster.flatMap(quizGroups).map(groupKey));
+function groupExclusions(d){
+  const excluded = new Set([d[3], ...grpExtra(d)].flatMap(quizGroups).map(groupKey));
+  // Более широкие и частично совпадающие классы не подходят для противопоставления.
+  for(const [a,b] of [
+    ['Альфа- и бета-адреноблокаторы','Бета-адреноблокаторы'],
+    ['Альфа- и бета-адреноблокаторы','Альфа-адреноблокаторы'],
+    ['Альфа- и бета-адреномиметики','Бета-адреномиметики'],
+    ['Альфа- и бета-адреномиметики','Альфа-адреномиметики'],
+    ['Бета-адреноблокаторы','Антиаритмики'], ['Бета-адреноблокаторы','Антиангинальные'],
+    ['Блокаторы кальциевых каналов','Антиангинальные'], ['Блокаторы кальциевых каналов','Антиаритмики'],
+    ['Бета-адреномиметики','Бронхолитики'], ['М-холиноблокаторы','Спазмолитики'],
+    ['Анксиолитики','Седативные'], ['Анксиолитики','Снотворные'],
+    ['Нейролептики','Седативные'], ['Нейролептики','Противорвотные'],
+    ['Антигистаминные средства','Седативные'], ['Снотворные','Седативные'],
+    ['Снотворные','Гормоны'], ['Ненаркотические анальгетики','Спазмолитики'],
+    ['Инсулины','Гипогликемические средства'], ['Инсулины','Гормоны'],
+    ['Глюкокортикостероиды','Гормоны'], ['Анаболические стероиды','Гормоны']
+  ]){
+    if(excluded.has(groupKey(a))) excluded.add(groupKey(b));
+  }
+  return excluded;
+}
+const choiceCache = new WeakMap();
+function choiceRules(d){
+  if(choiceCache.has(d)) return choiceCache.get(d);
+  const right = rightOf(d);
+  const routes = routeExclusions(d), groups = groupExclusions(d);
+  const forms = [d[1], ...(REFERENCE_DETAILS[d[0]]?.additionalForms || []).map(([dose])=>dose)];
+  const doses = new Set(forms.flatMap(rxSegments).map(doseKey));
+  const rules = {right, routes, groups, doses, aerosol:forms.some(x=>/аэрозол/i.test(x))};
+  choiceCache.set(d,rules);
+  return rules;
+}
+function allowedWrong(cat, value, rules){
+  if(cat==='route') return routePool.includes(value) && !rules.routes.has(value);
+  if(cat==='group') return groupPool.includes(value) && !rules.groups.has(groupKey(value));
+  return doseKeys.has(value) && !rules.doses.has(doseKeys.get(value)) && !(rules.aerosol && /аэрозол/i.test(value));
+}
+function optsFor(cat,d){
+  const rules = choiceRules(d), answer = rules.right[cat];
+  let wrong;
+  if(cat==='dose'){
+    const same = new Map(), other = new Map(), type = routeCategory(rules.right.route);
+    for(const {dose,key,cat:category} of dosePool){
+      if(!allowedWrong(cat,dose,rules)) continue;
+      (category===type ? same : other).set(key,dose);
+    }
+    for(const key of same.keys()) other.delete(key);
+    const a=shuffle([...same.values()]), b=shuffle([...other.values()]);
+    wrong = a.length && b.length ? [a[0],b[0]] : a.concat(b).slice(0,2);
+  }else if(cat==='route'){
+    wrong = shuffle(routePool.filter(x=>allowedWrong(cat,x,rules))).slice(0,2);
+  }else{
+    // Сохраняем приоритет похожих групп.
+    const scores = new Map(), target = groupKey(answer);
+    for(const cluster of quizClusters){
+      if(!cluster.includes(target)) continue;
+      for(const key of cluster) scores.set(key,(scores.get(key)||0)+1/cluster.length);
+    }
+    const pool = shuffle(groupPool.filter(x=>allowedWrong(cat,x,rules)));
+    const ranked = pool.map(group=>({group, score:scores.get(groupKey(group))||0})).sort((a,b)=>b.score-a.score);
+    wrong = shuffle(ranked.slice(0,3)).slice(0,2).map(x=>x.group);
+  }
+  return shuffle([answer,...wrong]);
+}
+
 // Написания, исправленные в данных: в сохранённых вариантах ответов старые строки заменяются новыми
 // (две последние — возврат дозировок, которые ненадолго убирались)
 const RENAMED = new Map([
@@ -700,24 +764,35 @@ const RENAMED = new Map([
 const RENAMED_FOR = {
   'Левосимендан': {group: new Map([['Сердечные гликозиды', 'Негликозидные кардиотоники']])}
 };
-// Сохранённые варианты приводятся к текущим данным: правильный ответ всегда среди трёх разных вариантов
-function fixChoice(st, d){
-  const right = rightOf(d);
-  const renamed = (c, x) => RENAMED_FOR[d[0]]?.[c]?.get(x) ?? RENAMED.get(x) ?? x;
-  for(const c of CATS) if(st.sel[c]!==null) st.sel[c] = renamed(c, st.sel[c]);
-  if(st.opts){
-    for(const c of CATS){
-      let o = st.opts[c].map(x => renamed(c, x));
-      if(o.length!==3 || new Set(o).size!==3 || !o.includes(right[c]) || (c==='group' && grpExtra(d).some(x => o.includes(x)))){
-        const keep = [right[c]];
-        if(st.checked && st.sel[c]!==null && st.sel[c]!==right[c]) keep.push(st.sel[c]);
-        o = shuffle(keep.concat(optsFor(c, d).filter(x => !keep.includes(x))).slice(0, 3));
+// Проверяем и сохранённые тройки: в старых сессиях могли быть пересекающиеся списки.
+function fixChoice(st,d){
+  if(!st.opts && !st.checked && CATS.every(c=>st.sel[c]===null)) return st;
+  const rules = choiceRules(d);
+  const old = {dose:d[1], route:d[2], group:d[3]};
+  if(!st.opts) st.opts = {};
+  for(const cat of CATS){
+    const answer = rules.right[cat];
+    const current = value => {
+      if(value===null || value===answer || allowedWrong(cat,value,rules)) return value;
+      const renamed = RENAMED_FOR[d[0]]?.[cat]?.get(value) ?? RENAMED.get(value) ?? value;
+      return renamed===old[cat] ? answer : renamed;
+    };
+    const selected = current(st.sel[cat]);
+    let opts = (st.opts[cat] || []).map(current);
+    const key = cat==='dose' ? doseKey : cat==='group' ? groupKey : normalizeAnswer;
+    if(opts.length!==3 || new Set(opts.map(key)).size!==3 || !opts.includes(answer) ||
+       opts.some(x=>x!==answer && !allowedWrong(cat,x,rules))){
+      const keep = [answer];
+      if(selected && selected!==answer && allowedWrong(cat,selected,rules)) keep.push(selected);
+      for(const x of optsFor(cat,d)){
+        if(keep.length<3 && !keep.some(y=>key(y)===key(x))) keep.push(x);
       }
-      if(!st.checked && st.sel[c]!==null && !o.includes(st.sel[c])) st.sel[c] = null;
-      st.opts[c] = o;
+      opts = shuffle(keep);
     }
+    st.opts[cat] = opts;
+    // Не подменяем сделанный выбор другим ответом и не пересчитываем историю.
+    st.sel[cat] = st.checked || opts.includes(selected) ? selected : null;
   }
-  if(st.checked) st.correct = CATS.every(c => st.sel[c]===right[c]);
   return st;
 }
 const strOrNull = v => typeof v==='string' ? v : null;
@@ -1213,11 +1288,13 @@ function check(){
   if(!S || S.pos>=S.order.length) return;
   const st = S.state[S.pos];
   if(st.checked || !kindOf(S).ready(st)) return;
-  const dd = S.order[S.pos], [, dose, route, group] = dd;
+  const dd = S.order[S.pos];
   const isWrite = SESSION[S.mode].kind==='write';
   if(!isWrite){
-    st.correct = st.sel.dose===dose && st.sel.route===route && st.sel.group===group;
+    const {right} = choiceRules(dd);
+    st.correct = CATS.every(cat=>st.sel[cat]===right[cat]);
   } else {
+    const [, dose, , group] = dd;
     st.v = WRITE_VERSION;
     const lm = latinMatch(st.typed.latin, dd[4], dd[0]);
     st.latinOk = lm > 0; st.latinTypo = lm === 2;
@@ -1903,8 +1980,10 @@ function drugFacts(d, withAnswers, hideNames){
   const rows = [...(hideNames ? [] : [['Другие названия', info.s]]), ['Фармакокинетика', info.k], ['Фармакодинамика', info.d], ['Показание', info.i]];
   return `<dl class="facts">${facts(withAnswers ? [[FIELDS.dose, d[1]], [FIELDS.route, d[2]], ...rows] : rows)}</dl>`;
 }
-function choiceFields(st, right){
-  return Object.entries(FIELDS).map(([cat, label]) => `
+function choiceFields(st, d){
+  const {right} = choiceRules(d);
+  const fields = MY_SET.has(d) ? FIELDS : {...FIELDS, route:'Способ введения по справочнику'};
+  return Object.entries(fields).map(([cat, label]) => `
     <div class="field" role="group" aria-label="${label}">
       <div class="label">${label}</div>
       <div class="opts">${st.opts[cat].map((o,i) => {
@@ -1913,6 +1992,7 @@ function choiceFields(st, right){
         else if(o===st.sel[cat]) cls += ' is-selected';
         return `<button class="${cls}" type="button" data-act="opt" data-cat="${cat}" data-i="${i}" aria-pressed="${o===st.sel[cat]}"${st.checked ? ' disabled' : ''}><span>${esc(o)}</span></button>`;
       }).join('')}</div>
+      ${st.checked && st.sel[cat] && !st.opts[cat].includes(st.sel[cat]) ? '<small class="wr-note">Варианты изменились. Сохранена прежняя оценка.</small>' : ''}
     </div>`).join('');
 }
 // Быстрые вставки для поля дозировки: не нужно переключать клавиатуру на телефоне
@@ -2047,7 +2127,7 @@ function viewSession(){
   }
   return `<article class="card card-choice" data-swipe>
     ${drugHead(d, {withInfo:true, favorite:true})}
-    ${choiceFields(st, rightOf(d))}
+    ${choiceFields(st, d)}
     <div class="actions">
       <button class="btn btn-secondary" type="button" data-act="prev"${S.pos===0 ? ' disabled' : ''}>Назад</button>
       ${primary}

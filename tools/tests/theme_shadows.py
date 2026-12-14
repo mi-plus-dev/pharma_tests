@@ -35,6 +35,7 @@ def verify(browser, url):
     example = first_step.locator(".blank")
     expect(first_step).to_be_visible()
     expect(example).to_be_visible()
+    expect(example).to_have_css("border-top-width", "0px")
     shadowed = page.locator("body *").evaluate_all("""elements => elements
         .filter(el => [null, '::before', '::after'].some(pseudo =>
             getComputedStyle(el, pseudo).boxShadow !== 'none'))
@@ -46,7 +47,8 @@ def verify(browser, url):
     page.get_by_role("button", name="Главная", exact=True).click()
     guide.click()
     expect(first_step).not_to_have_css("box-shadow", "none")
-    expect(example).not_to_have_css("box-shadow", "none")
+    expect(example).to_have_css("box-shadow", "none")
+    expect(example).to_have_css("border-top-width", "2px")
     page.close()
 
 
