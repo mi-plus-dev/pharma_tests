@@ -35,7 +35,7 @@ html[data-theme="dark"]{
   --shadow-sm:none;
 
   --icon:#5BA3DB;
-  --icon-face:#EBB85E;
+  --icon-face:var(--icon);
   --icon-glyph:var(--ink);
   --icon-shadow:#1D2925;
 }
