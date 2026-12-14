@@ -35,8 +35,9 @@ html[data-theme="dark"]{
   --shadow-sm:none;
 
   --icon:#5BA3DB;
-  --icon-ring:var(--icon);
+  --icon-face:var(--icon);
   --icon-glyph:var(--ink);
+  --icon-shadow:#1D2925;
 }
 
 /* Рамки скрыты в тёмной теме; клавиатурный фокус остаётся видимым.
