@@ -7,6 +7,7 @@
   --paper:#FAFBF8; --paper-2:#E8EDE6; --card:#FFFFFF;
   --ink:#182721; --green:#0E5B45; 
   --red:#C93F23; --amber:#E0A23E;
+  --answer-ok:#08694e; --answer-no:#ae3f32;
 
   /* Роли */
   --bg:var(--paper);
@@ -124,8 +125,10 @@ svg{display:block;flex:none}
 .progress i{display:block;width:0;height:100%;border-radius:inherit;background:var(--progress);transition:width .4s cubic-bezier(.4,0,.2,1)}
 .topbar-count{flex:none;font-family:var(--display);font-size:12px;font-weight:800;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .score{display:inline-flex;gap:10px;font-family:var(--display);font-size:12px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-.score-ok{color:var(--good)}
-.score-no{color:var(--bad)}
+.score-ok,.score-no{display:inline-flex;align-items:center;gap:2px}
+.score svg{width:16px;height:16px;stroke-width:2.6}
+.score-ok{color:var(--answer-ok)}
+.score-no{color:var(--answer-no)}
 @media (max-width:359px){.topbar-title span{display:none}.topbar-title b{margin-left:0}}
 
 /* Заголовки экранов */
@@ -169,8 +172,8 @@ svg{display:block;flex:none}
 .drug-row{font-size:clamp(20px,6.4vw,25px);line-height:1.2}
 .drug-name{display:inline;margin:0;font-family:var(--display);font-size:inherit;font-weight:800;letter-spacing:-.01em;color:var(--accent);overflow-wrap:anywhere}
 .drug-latin{margin-top:6px;font-family:var(--serif);font-style:italic;font-size:16.5px;line-height:1.35;color:var(--muted)}
-.btn-info{display:inline-grid;place-items:center;width:32px;height:32px;margin-left:8px;padding:0 0 1px;border:2px solid var(--edge);border-radius:50%;background:var(--amber);color:#182721;font:italic 700 18px/1 var(--serif);vertical-align:middle;box-shadow:2px 2px 0 var(--hardc);transition:transform .15s,box-shadow .15s}
-.btn-info:active{transform:translate(2px,2px);box-shadow:none}
+.btn-info{display:inline-grid;place-items:center;width:28px;height:28px;padding:0 0 1px;border:1.5px solid var(--amber);border-radius:50%;background:var(--card);color:var(--ink);font:italic 700 16px/1 var(--serif);vertical-align:middle;transition:transform .15s}
+.btn-info:active{transform:scale(.92)}
 
 .field{margin-bottom:18px}
 .label{display:block;margin:0 2px 8px;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--bad)}
@@ -230,7 +233,7 @@ svg{display:block;flex:none}
   .opt:hover:not(:disabled):not(.is-selected){transform:translate(-3px,-3px);box-shadow:5px 5px 0 var(--hardc);background:var(--lift)}
   .btn:hover:not(:disabled){transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--hardc)}
   .btn-back:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--hardc)}
-  .btn-info:hover{background:var(--green);color:var(--on-btn)}
+  .btn-info:hover{transform:scale(1.08)}
   .row:hover{background:var(--inset)}
   .mistake:hover{background:var(--red);color:var(--on-red)}
 }
@@ -408,7 +411,6 @@ body{overscroll-behavior-y:none;-webkit-touch-callout:none}
 .drug{margin-bottom:10px;padding-bottom:8px}
 .drug-row{font-size:clamp(19px,5.8vw,22px);line-height:1.15}
 .drug-latin{margin-top:3px;font-size:14.5px;line-height:1.25}
-.btn-info{width:28px;height:28px;margin-left:6px;font-size:16px}
 .field{margin-bottom:10px}
 .label{margin:0 2px 5px;font-size:10.5px;letter-spacing:.12em}
 .opts{gap:5px}
@@ -463,7 +465,6 @@ body{overscroll-behavior-y:none;-webkit-touch-callout:none}
   .drug{margin-bottom:5px;padding-bottom:4px}
   .drug.has-count .drug-name{font-size:clamp(15px,4.3vw,17px)}
   .drug-latin{font-size:12.5px;margin-top:2px}
-  .btn-info{width:24px;height:24px;font-size:14px}
   .drug-count{top:1px;padding:2px 6px;font-size:11px}
   .field{margin-bottom:4px}
   .label{margin:0 2px 2px;font-size:9.5px}
@@ -649,28 +650,38 @@ body{overscroll-behavior-y:none;-webkit-touch-callout:none}
 .rxd.is-fitting .with-side{flex-wrap:nowrap}
 .rxd .side{margin-inline-start:auto;color:var(--red)}
 .rxd .gap{color:var(--red)}
-.wr-res{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start;margin:0 0 6px;padding:9px 12px;border:0;border-radius:var(--r-md);background:none}
-.wr-res.is-ok{background:none}
-.wr-res.is-no{background:none}
-.wr-mark{display:flex;align-items:center;justify-content:center;width:18px;height:18px;margin-top:1px;border-radius:50%;color:var(--on-btn)}
-.wr-mark svg{display:block;width:10px;height:10px}
-.is-ok .wr-mark{background:var(--good)}.is-no .wr-mark{background:var(--bad)}
-.wr-body{min-width:0;display:flex;flex-wrap:wrap;gap:1px 8px;align-items:baseline;font-size:14px;line-height:1.3}
-.wr-body b{flex:none;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.wr-body span{font-weight:600;overflow-wrap:anywhere}
-.wr-body em{flex-basis:100%;font-style:normal;font-weight:700;font-size:13px;color:var(--good)}
-.wr-res.is-no .wr-body span{text-decoration:line-through;text-decoration-color:rgba(184,58,32,.5)}
-/* Ошибочный ответ остаётся под названием поля */
-.wr-res.is-no .wr-body{display:grid;grid-template-columns:minmax(0,1fr);row-gap:1px;align-items:start}
-.wr-res.is-no .wr-body b{grid-column:1;grid-row:1;white-space:nowrap}
-.wr-res.is-no .wr-body span{grid-column:1;grid-row:2}
-.wr-fix{margin:6px 0 8px;padding:10px 12px;border:2px solid var(--line);border-radius:var(--r-md)}
-.wr-fix .wr-res{padding:0;color:var(--ink)}
-.wr-fix .wr-res:last-child{margin-bottom:0}
-.wr-fix .wr-body{display:grid;gap:1px}
-.wr-note{flex-basis:100%;font-size:12.5px;font-weight:600;line-height:1.3;color:var(--muted)}
-.wr-res.is-no .wr-body .wr-note{grid-column:1;grid-row:3}
-@media (max-height:720px){.wr-res{padding:7px 11px;margin-bottom:4px}}
+/* Разбор ответа в режиме «Впиши сам» */
+.wr-compare{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left;font-size:14px;font-weight:550;line-height:1.4;overflow-wrap:anywhere}
+.wr-compare caption{text-align:left;font-size:17px;font-weight:700;margin:3px 0 12px}
+.wr-compare th,.wr-compare td{padding:0;text-align:left;vertical-align:top}
+.wr-compare th{font-size:13px;font-weight:500;color:var(--muted)}
+.wr-compare thead th{padding-bottom:9px;font-weight:600}
+.wr-compare tbody th{border-top:1px solid var(--line);padding:11px 0 5px}
+.wr-compare td{padding-bottom:11px}
+.wr-compare td:first-child:not([colspan]){padding-right:6px}
+.wr-compare :is(th,td):nth-child(2){padding-left:6px;color:var(--answer-ok)}
+.wr-given,.wr-legacy{display:flex;align-items:flex-start;gap:6px}
+.wr-given>span:last-child{min-width:0}
+.wr-mark{display:grid;place-items:center;flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;background:color-mix(in srgb,currentColor 14%,transparent)}
+.wr-mark svg{width:14px;height:14px;stroke-width:2.6}
+.wr-mark.is-ok{color:var(--answer-ok)}
+.wr-mark.is-no{color:var(--answer-no)}
+.wr-note{font-size:12.5px;font-weight:500;color:var(--muted)}
+.wr-back .actions .btn{font:600 15px/1.2 var(--sans);padding-inline:8px;gap:6px}
+.wr-back .actions .btn-secondary{border-color:var(--line)}
+.wr-back .actions .btn-primary{border-color:transparent}
+.wr-back .actions svg{width:18px;height:18px;transform:rotate(-90deg)}
+.wr-back .actions .btn-secondary svg{transform:rotate(90deg)}
+@media (max-width:365px){
+  .wr-compare{font-size:13.5px}
+  .wr-given{display:block}
+  .wr-given .wr-mark{display:inline-grid;vertical-align:-4px;margin:0 4px 0 0}
+}
+@media (max-height:720px){
+  .wr-compare caption{margin:0 0 8px}
+  .wr-compare tbody th{padding:8px 0 4px}
+  .wr-compare td{padding-bottom:8px}
+}
 @media (prefers-reduced-motion:reduce){.card.wr-flip-in{animation:none}}
 
 /* Предупреждение о пропущенных вопросах в итогах */
@@ -992,9 +1003,6 @@ textarea.my-area{font-family:inherit;resize:none;overflow:hidden;line-height:1.3
 .topbar{border-bottom:1px solid var(--line)}
 .topbar.is-session{border-bottom:0}
 
-/* Кнопка «i»: исходный вид — янтарный круг с контуром и тенью */
-.drug-row .btn-info{margin:0}
-
 /* «i» всегда сразу после последнего слова названия (в том числе у длинных названий в две строки) */
 .drug-row{display:block;text-align:center}
 .drug-row .drug-name{display:inline}
@@ -1073,6 +1081,7 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
 .fav-btn.is-on{color:var(--amber-d,#C98A00)}
 .fav-btn.is-on svg{fill:var(--amber,#F2B83B)}
 .fav-btn:focus-visible{outline:3px solid var(--accent);outline-offset:-2px}
+.card-study > .btn-info{position:absolute;top:14px;left:14px;z-index:2}
 .card-study > .fav-btn::after{content:"";position:absolute;inset:-6px}
 .drug .fav-btn{top:-8px;right:-6px}
 .drug:has(>.fav-btn) .drug-row .btn-info{position:absolute;top:0;left:2px;margin:0}

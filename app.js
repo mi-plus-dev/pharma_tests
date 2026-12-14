@@ -1348,6 +1348,7 @@ function menuIcon(name){
   return `<svg class="menu-icon" viewBox="0 0 100 100" aria-hidden="true"><use href="icons/navigation.svg#${name}"/></svg>`;
 }
 const ICON = {
+  check: svgIcon('<path d="M4.5 12l5 5 10-10"/>'),
   close: svgIcon('<path d="M6 6l12 12M18 6 6 18"/>'),
   pen:    svgIcon('<path d="M4 20h4L19.3 8.7a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 7.5l3 3"/>'),
   cards:  svgIcon('<rect x="3.5" y="7.5" width="12.5" height="13" rx="2.5"/><path d="M8 4.5h9.5A2.5 2.5 0 0 1 20 7v10"/>'),
@@ -1376,8 +1377,8 @@ function setTop(t){
   const score = $id('score');
   score.hidden = !t.score;
   if(t.score){
-    $id('scoreOk').textContent = '✓ ' + t.score.c;
-    $id('scoreNo').textContent = '✕ ' + t.score.w;
+    $id('scoreOk').innerHTML = ICON.check + esc(t.score.c);
+    $id('scoreNo').innerHTML = ICON.close + esc(t.score.w);
     score.setAttribute('aria-label', `Верно: ${t.score.c}, ошибок: ${t.score.w}`);
   }
 }
@@ -1880,11 +1881,16 @@ function favoriteButton(d){
   const fav = isFav(d);
   return `<button class="fav-btn${fav ? ' is-on' : ''}" type="button" data-act="fav" data-d="${DB_INDEX.get(d)}" aria-pressed="${fav}" aria-label="${fav ? 'Убрать из избранного' : 'Добавить в избранное'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.4-4.2 6-.9z"/></svg></button>`;
 }
+function infoButton(d, study = false){
+  if(!INFO[d[0]]) return '';
+  const action = study ? `data-act="drug" data-d="${DB_INDEX.get(d)}"` : 'data-act="info"';
+  return `<button class="btn-info" type="button" ${action} aria-label="Подробнее о препарате">i</button>`;
+}
 function drugHead(d, {withInfo, counter, masked, favorite} = {}){
   const [name, , , , latin] = d;
   return `<header class="drug${counter ? ' has-count' : ''}${masked ? ' wr-nolatin' : ''}">${counter ? `<span class="drug-count" aria-label="Вопрос ${esc(counter.replace('/',' из '))}">${esc(counter)}</span>` : ''}
     ${favorite ? favoriteButton(d) : ''}
-    <div class="drug-row"><h2 class="drug-name">${esc(name)}</h2>${withInfo && INFO[name] ? '<button class="btn-info" type="button" data-act="info" aria-label="Подробнее о препарате">i</button>' : ''}</div>
+    <div class="drug-row"><h2 class="drug-name">${esc(name)}</h2>${withInfo ? infoButton(d) : ''}</div>
     ${masked ? '' : `<div class="drug-latin" lang="la">${esc(latin)}</div>`}
   </header>`;
 }
@@ -1930,20 +1936,31 @@ function writeFields(st){
        + `<p class="wr-fill" id="wrFill" aria-live="polite">${wrFillText(st)}</p>`;
 }
 // Оборот карточки: эталонный рецепт и разбор трёх ответов
-function wrMarkSvg(ok){
-  return ok
-    ? '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.4l2.4 2.4 4.6-5.2"/></svg>'
-    : '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
+function wrMark(ok){
+  return `<span class="wr-mark ${ok ? 'is-ok' : 'is-no'}" role="img" aria-label="${ok ? 'Верно' : 'Неверно'}">${ok ? ICON.check : ICON.close}</span>`;
 }
-function wrRes(label, ok, typed, note){
-  return `<div class="wr-res ${ok ? 'is-ok' : 'is-no'}"><span class="wr-mark" aria-hidden="true">${wrMarkSvg(ok)}</span>
-    <div class="wr-body"><b>${label}</b><span>${esc(String(typed).trim() || '—')}</span>${note ? `<small class="wr-note">${esc(note)}</small>` : ''}</div></div>`;
-}
-// Верные ответы — отдельным блоком под ответами пользователя, только для тех полей, где была ошибка
-function wrFix(items){
-  const bad = items.filter(x => !x[1]);
-  if(!bad.length) return '';
-  return `<div class="wr-fix" aria-label="Правильные ответы" role="group">${bad.map(([label,, right]) => wrRes(label, true, right)).join('')}</div>`;
+function wrComparison(d, st){
+  if(st.v < 3){
+    // У старых прохождений хранится только общий результат.
+    return `<p class="wr-legacy">${wrMark(st.correct)} ${st.correct ? 'Верно' : 'Есть неточности'}</p>`;
+  }
+  const fields = [
+    ['Латынь', st.latinOk, st.typed.latin, d[4], st.latinOk && st.latinTypo ? `Принято, но в написании опечатка — верно: ${d[4]}` : ''],
+    ['Концентрация', st.doseOk, st.typed.dose, d[1], doseUnitNote(st.typed.dose)],
+    ['Группа', st.groupOk, st.typed.group, grpText(d)]
+  ];
+  return `<table class="wr-compare">
+    <caption>Проверка</caption>
+    <thead><tr><th scope="col">Ваш ответ</th><th scope="col">Правильно</th></tr></thead>
+    ${fields.map(([label, ok, typed, right, note]) => `<tbody>
+      <tr><th scope="rowgroup" colspan="2">${label}</th></tr>
+      <tr>
+        <td><div class="wr-given">${wrMark(ok)}<span>${esc(String(typed).trim() || '—')}</span></div></td>
+        <td>${esc(right)}</td>
+      </tr>
+      ${note ? `<tr><td class="wr-note" colspan="2">${esc(note)}</td></tr>` : ''}
+    </tbody>`).join('')}
+  </table>`;
 }
 // Подсказка с пересчётом массы для введённых мг и мкг.
 function doseUnitNote(typed){
@@ -1956,15 +1973,11 @@ function doseUnitNote(typed){
 function viewWriteBack(d, st, counter, actions){
   const mine = MY_SET.has(d) && MY_ACTIVE.find(m => m.d===d);
   const rxLines = mine ? myrxLines(mine.r) : (RX_DATA[d[0]] || rxBuild(d).lines);   // свои рецепты — с экранированием
-  const legacy = st.v < 3;
-  const rows = legacy
-    ? `<div class="wr-res ${st.correct ? 'is-ok' : 'is-no'}"><span class="wr-mark" aria-hidden="true">${wrMarkSvg(st.correct)}</span><div class="wr-body"><b>Ответ</b><span>${st.correct ? 'Верно' : 'Есть неточности'}</span></div></div>`
-    : wrRes('Латынь', st.latinOk, st.typed.latin, st.latinOk && st.latinTypo ? `Принято, но в написании опечатка — верно: ${d[4]}` : '') + wrRes('Концентрация', st.doseOk, st.typed.dose, doseUnitNote(st.typed.dose)) + wrRes('Группа', st.groupOk, st.typed.group) + wrFix([['Латынь', st.latinOk, d[4]], ['Концентрация', st.doseOk, d[1]], ['Группа', st.groupOk, grpText(d)]]);
   return `<article class="card wr-back" data-swipe>
-    <div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>
+    ${st.v < 3 ? `<div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>` : ''}
     ${drugHead(d, {withInfo:true, counter, favorite:true})}
     ${recipeBlank(rxLines, {abbreviate:true})}
-    ${rows}
+    ${wrComparison(d, st)}
     ${actions}
   </article>`;
 }
@@ -2018,11 +2031,11 @@ function viewSession(){
   const d = S.order[S.pos];
   const st = S.state[S.pos];
   const primary = st.checked
-    ? `<button class="btn btn-primary" id="primary" type="button" data-act="next">${S.pos===n-1 ? 'Завершить' : 'Далее'}</button>`
+    ? `<button class="btn btn-primary" id="primary" type="button" data-act="next">${S.pos===n-1 ? 'Завершить' : 'Далее'}${cfg.kind==='write' ? ICON.chevron : ''}</button>`
     : `<button class="btn btn-primary" id="primary" type="button" data-act="check"${kindOf(S).ready(st) ? '' : ' disabled'}>Проверить</button>`;
   if(cfg.kind==='write'){
     const actions = `<div class="actions">
-      <button class="btn btn-secondary" type="button" data-act="prev"${S.pos===0 ? ' disabled' : ''}>Назад</button>
+      <button class="btn btn-secondary" type="button" data-act="prev"${S.pos===0 ? ' disabled' : ''}>${st.checked ? ICON.chevron : ''}Назад</button>
       ${primary}
     </div>`;
     if(st.checked) return viewWriteBack(d, st, '', actions);
@@ -2059,6 +2072,7 @@ function viewCards(){
     : drugFacts(d, true);
   const hide = !!store.get(CARD_SPOILER_KEY);
   return `${cardSpoilerSetting()}<article class="card card-study" data-swipe>
+    ${infoButton(d, true)}
     ${favoriteButton(d)}
     ${hide ? '' : tag}
     ${drugHead(d, {masked:hide})}

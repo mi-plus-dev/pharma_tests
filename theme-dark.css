@@ -9,6 +9,7 @@ html[data-theme="dark"]{
   --paper:#0F131C; --paper-2:#171C27; --card:#1A1F2B;
   --ink:#EEF2F8; --green:#2F7FC0;
   --red:#F0715A; --amber:#E0A23E;
+  --answer-ok:#67dfbb; --answer-no:#ffa08e;
 
   --bg:var(--paper);
   --muted:#98A2B3;
@@ -45,6 +46,9 @@ html[data-theme="dark"]{
 html[data-theme="dark"] :is(button,[role="button"],a.btn,summary,.my-row,.my-dest,.my-tog,.my-drop,.card-spoiler-setting){
   border-color:transparent !important;
 }
+
+html[data-theme="dark"] button.btn-info{border-color:var(--amber) !important}
+html[data-theme="dark"] .wr-back .btn-secondary{border-color:var(--line) !important}
 
 /* Контур отделяет кнопку «Позже» от фона окна. */
 html[data-theme="dark"] button.resume-later{border-color:var(--edge) !important}

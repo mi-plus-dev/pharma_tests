@@ -45,7 +45,16 @@ def verify(page, url):
         page.locator("#f-dose").fill(dose if valid else "−" + dose)
         page.locator("#f-group").fill(group)
         page.locator("#primary").click()
-        expect(page.locator(".wr-back")).to_be_visible()
+        expect(page.locator(".wr-back .blank")).to_be_visible()
+        comparison = page.locator(".wr-compare")
+        expect(comparison.locator("thead th")).to_have_text(["Ваш ответ", "Правильно"])
+        expect(comparison.locator("tbody th")).to_have_text(["Латынь", "Концентрация", "Группа"])
+        expect(comparison.locator("td:nth-child(2)")).to_have_text(
+            [latin, dose, page.evaluate("grpText(cur().order[cur().pos])")]
+        )
+        dose_row = comparison.locator("tbody").nth(1)
+        expect(dose_row.locator(".wr-given")).to_have_text(dose if valid else "−" + dose)
+        expect(dose_row.locator(".wr-mark")).to_have_attribute("aria-label", "Верно" if valid else "Неверно")
         assert page.evaluate("cur().state[cur().pos].doseOk") == valid, name
         page.reload()
         expect(page.locator(".wr-back")).to_be_visible()
