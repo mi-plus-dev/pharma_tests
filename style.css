@@ -172,7 +172,7 @@ svg{display:block;flex:none}
 .drug-row{font-size:clamp(20px,6.4vw,25px);line-height:1.2}
 .drug-name{display:inline;margin:0;font-family:var(--display);font-size:inherit;font-weight:800;letter-spacing:-.01em;color:var(--accent);overflow-wrap:anywhere}
 .drug-latin{margin-top:6px;font-family:var(--serif);font-style:italic;font-size:16.5px;line-height:1.35;color:var(--muted)}
-.btn-info{display:inline-grid;place-items:center;width:28px;height:28px;padding:0 0 1px;border:1.5px solid var(--amber);border-radius:50%;background:var(--card);color:var(--ink);font:italic 700 16px/1 var(--serif);vertical-align:middle;transition:transform .15s}
+.btn-info{display:inline-grid;place-items:center;width:28px;height:28px;padding:0 0 1px;border:2px solid var(--amber);border-radius:50%;background:var(--card);color:var(--ink);font:italic 700 16px/1 var(--serif);vertical-align:middle;transition:transform .15s}
 .btn-info:active{transform:scale(.92)}
 
 .field{margin-bottom:18px}
@@ -605,8 +605,8 @@ body{overscroll-behavior-y:none;-webkit-touch-callout:none}
 .htq-miss li+li{border-top:1px solid var(--line)}
 .htq-ma{font-weight:700;color:var(--good)}
 /* Бланк рецепта: рукописный шрифт на линованной бумаге */
-.blank{position:relative;margin:2px 0 14px;padding:14px 14px 12px 16px;border:2px solid var(--edge);border-radius:var(--r-md);background:var(--lift);
-  background-image:repeating-linear-gradient(transparent 0 31px,rgba(14,91,69,.16) 31px 32px);background-position:0 8px;box-shadow:var(--shadow-sm);overflow-x:auto}
+.blank{position:relative;margin:2px 0 14px;padding:14px 14px 12px 16px;border-radius:var(--r-md);background:var(--lift);
+  background-image:repeating-linear-gradient(transparent 0 31px,rgba(14,91,69,.16) 31px 32px);background-position:0 8px;overflow-x:auto}
 .bl{display:block;min-height:32px;font:400 20px/32px "Marck Script","Segoe Script","Bradley Hand",cursive;color:#1f3a8a;white-space:nowrap}
 .bl.in1{padding-left:2.2em}.bl.in2{padding-left:4.4em}
 .bl .red{color:var(--red);font-size:16px}
