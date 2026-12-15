@@ -36,16 +36,18 @@ def verify(browser, url):
         }""")
         button.click()
         expect(field).to_be_visible()
-        expect(page.locator("#fbContext")).to_contain_text(section)
-        expect(page.locator("#fbContext")).to_contain_text(version)
+        expect(page.locator("#fbContext")).not_to_contain_text(section)
+        expect(page.locator("#fbContext")).not_to_contain_text(version)
+        expect(page.locator("#fbContext")).not_to_contain_text(page.evaluate("FEEDBACK_BROWSER"))
 
+    assert page.evaluate("feedbackBrowser('Mozilla/5.0 (Linux; Android 10; K) Chrome/158.0.0.0 Mobile')") == "Chrome 158.0.0.0 · Android"
     check_form("профиль")
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Продолжить без профиля").click()
     page.evaluate("Object.values(TOURS).forEach(t => store.set(t.key,true))")
     expect(page.locator("#feedbackBtn")).to_be_hidden()
     page.get_by_role("button", name="Предложения по улучшению").click()
-    expect(page.locator("#fbContext")).to_contain_text("Главная")
+    expect(page.locator("#fbContext")).not_to_contain_text("Главная")
     page.evaluate("""() => {
         window.posts=[];
         profileAuth.studyRpc=async (method,data)=>{
