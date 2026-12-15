@@ -366,6 +366,13 @@ div.sheet-text i{font-family:var(--serif);color:var(--green)}
 .ref-forms th{padding:10px 12px;color:var(--muted);font-size:13px;font-weight:600;vertical-align:middle}
 .ref-forms td{padding:12px;border-top:1px solid var(--line)}
 .ref-forms :is(th,td) + :is(th,td){border-inline-start:1px solid var(--line)}
+@media (max-width:383px){
+  .ref-forms th:first-child{width:54%}
+}
+@media (max-width:359px){
+  .ref-forms th{font-size:12px}
+  .ref-forms :is(th,td){padding-inline:8px}
+}
 .ref-drug .fact dt{margin-bottom:5px;font-size:13px}
 .ref-drug .fact dd{line-height:1.55}
 .ref-description{margin-top:12px}

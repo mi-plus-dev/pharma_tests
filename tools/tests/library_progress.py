@@ -298,6 +298,18 @@ def reference_navigation(browser, url):
     expect(page.locator(".ref-forms tbody tr")).to_have_count(2)
     expect(page.locator(".ref-forms tbody tr").last.locator("td")).to_have_text(["Аэрозоль", "ингаляционно"])
     expect(page.locator(".ref-forms td").first).to_have_css("border-top-width", "1px")
+    page.evaluate("document.fonts.ready")
+    for width in (320, 360, 390):
+        page.set_viewport_size({"width": width, "height": 780})
+        for dark in (True, False):
+            page.evaluate("dark => setTheme(dark)", dark)
+            assert page.locator(".ref-forms th").evaluate_all("""headers => headers.every(th => {
+                const range = document.createRange();
+                range.selectNodeContents(th);
+                const text = range.getBoundingClientRect();
+                const cell = th.getBoundingClientRect();
+                return text.height < 24 && text.left >= cell.left && text.right <= cell.right;
+            })"""), (width, dark)
     assert not page.errors, page.errors
     page.close()
 
