@@ -11,6 +11,14 @@ def verify(browser, url):
     ))
     page.goto(url)
     page.get_by_role("button", name="Продолжить без профиля").click()
+
+    def check_menu_icon(theme):
+        icon = page.get_by_role("button", name="Тесты", exact=True).locator(".menu-icon")
+        expect(icon.locator(".menu-glyph")).to_have_attribute("href", "icons/navigation.svg#home-tests")
+        expect(icon.locator(".menu-ring-" + theme)).to_be_visible()
+        other = "light" if theme == "dark" else "dark"
+        expect(icon.locator(".menu-ring-" + other)).to_be_hidden()
+
     feedback = page.get_by_role("button", name="Предложения по улучшению")
     expect(feedback).to_have_css("text-decoration-line", "underline")
     feedback.click()
@@ -27,6 +35,7 @@ def verify(browser, url):
     expect(page.locator(".profile-tour [role=status]")).to_contain_text("Подсказки появятся")
     assert page.evaluate("!store.has(TOURS.myrx.key) && !store.has(TOURS.session.key)")
     page.get_by_role("button", name="Главная", exact=True).click()
+    check_menu_icon("dark")
     guide = page.get_by_role("button", name="Как писать рецепты")
     guide.hover()
     expect(guide).to_have_css("box-shadow", "none")
@@ -45,6 +54,7 @@ def verify(browser, url):
     page.get_by_role("button", name="Профиль", exact=True).click()
     page.get_by_role("radio", name="Светлая").check()
     page.get_by_role("button", name="Главная", exact=True).click()
+    check_menu_icon("light")
     guide.click()
     expect(first_step).not_to_have_css("box-shadow", "none")
     expect(example).to_have_css("box-shadow", "none")

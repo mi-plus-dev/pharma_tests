@@ -36,9 +36,20 @@ html[data-theme="dark"]{
   --shadow-sm:none;
 
   --icon:#5BA3DB;
-  --icon-ring:#4699EB;
+  --icon-face:var(--icon);
   --icon-glyph:var(--ink);
+  --icon-shadow:#1D2925;
 }
+
+/* Центр и размер рисунка внутри двойной рамки. */
+html[data-theme="dark"] .menu-ring-light{display:none}
+html[data-theme="dark"] .menu-ring-dark{display:inline}
+html[data-theme="dark"] .menu-glyph{
+  transform:translate(48px,48px) scale(var(--glyph-scale,calc(.9 / 1.16))) translate(-50px,-50px);
+}
+html[data-theme="dark"] .menu-glyph[href$="#corrections"]{--glyph-scale:calc(2.05 / 2.53)}
+html[data-theme="dark"] .menu-glyph[href$="#tests"]{--glyph-scale:calc(.059 / .071)}
+html[data-theme="dark"] .menu-glyph[href$="#home-tests"]{--glyph-scale:.82}
 
 /* Рамки скрыты в тёмной теме; клавиатурный фокус остаётся видимым.
    Приоритет нужен для кнопок диагностики и анимированных ответов. */

@@ -1422,7 +1422,11 @@ const $id = id => document.getElementById(id);
 
 const svgIcon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 function menuIcon(name){
-  return `<svg class="menu-icon" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" stroke-width="6.5" stroke="var(--icon-ring)" fill="var(--card)"/><use href="icons/navigation.svg#${name}"/></svg>`;
+  return `<svg class="menu-icon" viewBox="0 0 100 100" aria-hidden="true">
+    <circle class="menu-ring-light" cx="50" cy="50" r="42" stroke-width="6.5" stroke="var(--icon-ring)" fill="var(--card)"/>
+    <use class="menu-ring-dark" href="icons/navigation.svg#dark-ring"/>
+    <use class="menu-glyph" href="icons/navigation.svg#${name}"/>
+  </svg>`;
 }
 const ICON = {
   check: svgIcon('<path d="M4.5 12l5 5 10-10"/>'),
