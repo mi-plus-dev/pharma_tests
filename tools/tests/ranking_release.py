@@ -21,6 +21,29 @@ class ReleaseServer(SimpleHTTPRequestHandler):
         pass
 
 
+def local_ranking(browser, url):
+    page = browser.new_page(service_workers="block", viewport={"width": 320, "height": 700})
+    page.route("**/profile-config.js", lambda route: route.fulfill(content_type="text/javascript",
+               body="const profileServer={url:'',publishableKey:''};"))
+    page.goto(url)
+    page.get_by_role("button", name="Продолжить без профиля").click()
+    page.evaluate("""() => {
+      // Correct choice, correct written, incorrect choice, incorrect written.
+      for(const [name,flags] of [['Аня',[2,3,2,0,1]],['Миша',[2,0]],['Ева',[3,1]]]){
+        const email=name+'@example.test';
+        store.set(profileAuth.prefix+email,{name,email});
+        flags.forEach((value,i)=>store.set(studyNamespace(email)+'run/'+i,['2026-12-01',value,i]));
+      }
+    }""")
+    page.get_by_role("button", name="Рейтинг", exact=True).click()
+    page.locator('[data-rank-metric="tests"]').click()
+    expect(page.locator(".rank-name")).to_have_text(["Аня", "Миша"])
+    expect(page.locator(".rank-score")).to_have_text(["2 теста", "1 тест"])
+    page.locator('[data-rank-metric="streak"]').click()
+    expect(page.locator(".place-1 .rank-score")).to_have_text("3 ответа")
+    page.close()
+
+
 def ranking(browser, url, legacy):
     page = browser.new_page(service_workers="block", viewport={"width": 320, "height": 640}, has_touch=True)
     page.add_init_script("localStorage.setItem('pharma_tour_session_v1','1')")
@@ -82,14 +105,18 @@ def ranking(browser, url, legacy):
     before = len(calls)
     size = 2
     page.get_by_role("button", name="Серия", exact=True).click()
+    expect(page.locator("[data-rank-metric]")).to_have_text(["Рецепты", "Серия", "Тесты"])
+    expect(page.locator("#rankingResults > p").first).to_have_text("Верные ответы подряд в тестах и в режиме «Впиши сам».")
     expect(page.locator(".podium-member")).to_have_count(2)
     expect(page.locator(".place-1 img")).to_have_count(1)
     expected = ["study_leaderboard_members"] if legacy else [
         "study_ranking_version", "study_leaderboard_members", "study_member_avatars"]
     assert calls[before:] == ["study_answer_streak_version", *expected], calls[before:]
     size = 1
-    page.get_by_role("button", name="Ошибки", exact=True).click()
+    page.locator('[data-rank-metric="tests"]').click()
     expect(page.locator(".rank-link")).to_be_visible()
+    expect(page.locator(".rank-score")).to_have_text("10 тестов")
+    assert member_requests[-1] == "tests"
     for dark in (True, False):
         page.evaluate("v=>setTheme(v)", dark)
         assert page.evaluate("document.documentElement.scrollWidth===innerWidth")
@@ -98,6 +125,7 @@ def ranking(browser, url, legacy):
     opener.focus()
     opener.press("Enter")
     expect(page.get_by_role("dialog")).to_contain_text("Обо мне в тесте")
+    expect(page.locator(".rank-profile-body dd").last).to_have_text("10")
     page.keyboard.press("Escape")
     expect(opener).to_be_focused()
     if not legacy:
@@ -165,15 +193,15 @@ def ranking(browser, url, legacy):
         wait_snapshot("recipes", lambda snap: snap.get("format") == 2 and snap["places"][0]["display_name"] == "Участник 0")
         # A complete cached podium should need only the version RPC on cold start.
         size = 3
-        page.get_by_role("button", name="Ошибки", exact=True).click()
-        wait_snapshot("mistakes", lambda snap: snap["version"] == "mistakes-3" and len(snap["places"]) == 3)
-        before = member_requests.count("mistakes")
+        page.locator('[data-rank-metric="tests"]').click()
+        wait_snapshot("tests", lambda snap: snap["version"] == "tests-3" and len(snap["places"]) == 3)
+        before = member_requests.count("tests")
         page.reload()
         # The default metric after reload is recipes; restore the metric under test.
-        page.get_by_role("button", name="Ошибки", exact=True).click()
+        page.locator('[data-rank-metric="tests"]').click()
         page.wait_for_function("document.querySelector('.place-3 .rank-name') && !document.getElementById('rankingResults').rankPending")
         expect(page.locator(".place-2 .rank-avatar")).to_have_text("У1")
-        assert member_requests.count("mistakes") == before
+        assert member_requests.count("tests") == before
     page.close()
 
 
@@ -226,6 +254,7 @@ if __name__ == "__main__":
         with sync_playwright() as pw:
             browser = getattr(pw, args.browser).launch(executable_path=args.executable)
             update(browser, url, root, current)
+            local_ranking(browser, url)
             for legacy in (False, True):
                 ranking(browser, url, legacy)
             browser.close()

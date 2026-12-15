@@ -105,13 +105,15 @@ def ownership(browser, url):
         assert page.evaluate("owner=>summarizeStudy(studyRecords(owner)).streak", owner) == 1
     page.evaluate("""() => {sample.runId=studyRunId();sample.state=sample.order.map(()=>KIND.choice.blank());
       answer(0);answer(1);answer(2);answer(2)}""")
-    assert page.evaluate("summarizeStudy(studyRecords('second')).streak") == 4
+    assert page.evaluate("summarizeStudy(studyRecords('second'))") == {
+        "recipes": 0, "tests": 4, "mistakes": 0, "streak": 4, "attempts": 4
+    }
     stats = page.evaluate("""() => {
       const row=(run_id,question,correct,answered_at_ms)=>({run_id,question,correct,answered_at_ms,written:true});
       const answers=[row('a',0,true,1),row('b',1,true,2),row('b',0,false,3),row('c',0,true,4)];
       return summarizeStudy(answers.reverse());
     }""")
-    assert stats == {"recipes":3,"mistakes":1,"streak":2,"attempts":4}
+    assert stats == {"recipes":3,"tests":0,"mistakes":1,"streak":2,"attempts":4}
     page.close()
 
 

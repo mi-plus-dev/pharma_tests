@@ -1,9 +1,12 @@
 // Одна запись на проверенный вопрос. Повторная синхронизация сохраняет тот же ключ.
 const STUDY_METRICS = {
   recipes:{label:'Верно написано рецептов',tab:'Рецепты',hint:'Полностью верные ответы в режиме «Впиши сам».'},
-  streak:{label:'Лучшая серия без ошибок',tab:'Серия',hint:'Максимум верных ответов подряд в учебных заданиях. Ошибка прерывает серию.'},
-  mistakes:{label:'Ошибочные ответы',tab:'Ошибки',hint:'Выше участники с меньшим числом ошибок. При равенстве учитывается число проверенных ответов.'}
+  streak:{label:'Лучшая серия без ошибок',tab:'Серия',hint:'Верные ответы подряд в тестах и в режиме «Впиши сам».'},
+  tests:{label:'Верно решено тестов',tab:'Тесты',hint:'Засчитываются вопросы, в которых верно выбраны все три ответа.'},
+  mistakes:{label:'Ошибочные ответы'}
 };
+const PROFILE_METRICS=['recipes','streak','mistakes'];
+const RANK_METRICS=['recipes','streak','tests'];
 const studyPrefix='pharma_answers_v1:';
 function studyRunId(){
   if(crypto.randomUUID) return crypto.randomUUID();
@@ -50,13 +53,13 @@ function summarizeStudy(records){
   const recent=records.filter(answer=>answer.answered_at_ms!=null);
   legacy.sort((a,b)=>a.run_id.localeCompare(b.run_id) || a.question-b.question);
   recent.sort((a,b)=>a.answered_at_ms-b.answered_at_ms || a.run_id.localeCompare(b.run_id) || a.question-b.question);
-  let recipes=0,mistakes=0,streak=0;
+  let recipes=0,tests=0,mistakes=0,streak=0;
   for(const [answers,historical] of [[legacy,true],[recent,false]]){
     let consecutive=0,previous;
     for(const answer of answers){
       if(historical && (answer.run_id!==previous?.run_id || answer.question!==previous.question+1)) consecutive=0;
       if(answer.correct){
-        if(answer.written) recipes++;
+        if(answer.written) recipes++; else tests++;
         streak=Math.max(streak,++consecutive);
       }else{
         mistakes++;
@@ -65,7 +68,7 @@ function summarizeStudy(records){
       previous=answer;
     }
   }
-  return {recipes,mistakes,streak,attempts:records.length};
+  return {recipes,tests,mistakes,streak,attempts:records.length};
 }
 const studySyncs=new Map();
 function syncStudy(owner){
@@ -103,7 +106,7 @@ function hasRemoteAnswerStreak(){
   }
   return studyStreakCapability;
 }
-function statsGrid(stats,keys=Object.keys(STUDY_METRICS)){
+function statsGrid(stats,keys=PROFILE_METRICS){
   return keys.map(key=>`<div><dt>${STUDY_METRICS[key].label}</dt><dd>${metricNumber(stats[key] || 0)}</dd></div>`).join('');
 }
 function studyPanel(){
@@ -131,7 +134,7 @@ async function refreshStudyPanel(){
     const totals={recipes:stats?.recipes || 0,mistakes:stats?.mistakes || 0,
       streak:versioned ? (Number(stats?.streak) || 0) : summarizeStudy(studyRecords(owner)).streak};
     const key='pharma_totals_v3:'+studyNamespace(owner), cached=store.get(key);
-    const metrics=Object.keys(STUDY_METRICS);
+    const metrics=PROFILE_METRICS;
     if(metrics.some(metric=>cached?.[metric]!==totals[metric])) store.set(key,totals);
     panel.querySelectorAll('dd').forEach((value,i)=>{
       const text=metricNumber(totals[metrics[i]]);
@@ -149,8 +152,8 @@ function localLeaders(metric){
     const stats=summarizeStudy(studyRecords(a.email));
     const name=publicLabel(a.name) || 'Участник', nick=publicLabel(a.nick);
     return {id:a.email,profile:{name,nick,avatar:a.avatar,bio:a.bio,...stats},display_name:nick || name,score:stats[metric],attempts:stats.attempts,mine:a.email===owner};
-  }).filter(row=>row.attempts && (metric==='mistakes' || row.score>0))
-    .sort((a,b)=>(metric==='mistakes'?a.score-b.score:b.score-a.score) || b.attempts-a.attempts || a.id.localeCompare(b.id));
+  }).filter(row=>row.score>0)
+    .sort((a,b)=>b.score-a.score || b.attempts-a.attempts || a.id.localeCompare(b.id));
 }
 let rankingMetric='recipes';
 const rankCacheName='pharma-ranking-v1';
@@ -330,7 +333,7 @@ function rankMember(row,placement,metric,photosById){
   const identity=missingName ? '' : `<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
   const unit=metric==='streak' ? plural(row.score,'ответ','ответа','ответов') :
     metric==='recipes' ? plural(row.score,'рецепт','рецепта','рецептов') :
-    metric==='mistakes' ? plural(row.score,'ошибка','ошибки','ошибок') : '';
+    plural(row.score,'тест','теста','тестов');
   const score=cached ? '' : `<b class="rank-score">${metricNumber(row.score)}${podium && unit?' '+unit:''}</b>`;
   const action=row.profile || row.member_id ? 'Открыть профиль' : 'Посмотреть результат';
   const open=cached ? '' : `<button type="button" class="rank-open" aria-haspopup="dialog" aria-label="${action}: ${esc(name)}, место ${placement}"></button>`;
@@ -353,8 +356,11 @@ async function openRankProfile(row,metric,readProfile){
       row.profile ? true : hasRemoteAnswerStreak()]);
     if(!body.isConnected) return;
     if(!account){ body.textContent='Профиль больше не доступен в рейтинге.'; return; }
+    const stats=metric==='tests' ? {...account,tests:row.score} : account;
+    const metrics=metric==='tests' ? RANK_METRICS : PROFILE_METRICS;
+    const visible=metrics.filter(key=>key!=='streak' || versioned);
     body.innerHTML=`<div class="profile-identity">${profileAvatar(account)}<div><h3>${esc(account.name)}</h3>
-      ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div>${profileBio(account.bio)}<dl class="profile-stats">${statsGrid(account,versioned ? undefined : ['recipes','mistakes'])}</dl>`;
+      ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div>${profileBio(account.bio)}<dl class="profile-stats">${statsGrid(stats,visible)}</dl>`;
   }catch{ if(body.isConnected) body.textContent='Не удалось загрузить профиль. Откройте его ещё раз.'; }
 }
 function insertRankMember(container,row,place,metric,batch,photosById){
@@ -541,7 +547,7 @@ function viewRanking(){
     }
   });
   return `<header class="page-head"><h1>Рейтинг</h1><p>${profileAuth.remote?'Участники тренажёра':'Участники на этом устройстве'}</p><div class="rank-identity" data-rank-identity>${identityMarkup}</div></header>
-    <div class="rank-tabs" role="group" aria-label="Показатель рейтинга">${Object.entries(STUDY_METRICS).map(([key,m])=>`<button type="button" data-rank-metric="${key}" aria-pressed="${key===metric}">${m.tab}</button>`).join('')}</div>
+    <div class="rank-tabs" role="group" aria-label="Показатель рейтинга">${RANK_METRICS.map(key=>`<button type="button" data-rank-metric="${key}" aria-pressed="${key===metric}">${STUDY_METRICS[key].tab}</button>`).join('')}</div>
     <section class="ranking-results" id="rankingResults">
     <h2>${STUDY_METRICS[metric].label}</h2><p>${STUDY_METRICS[metric].hint}</p>
     <ol class="rank-podium" aria-label="Пьедестал"></ol><ol class="rank-list" start="4" aria-label="Остальные участники"></ol>
@@ -549,7 +555,7 @@ function viewRanking(){
 }
 document.addEventListener('click',event=>{
   const metric=event.target.closest('[data-rank-metric]')?.dataset.rankMetric;
-  if(metric && hasOwn(STUDY_METRICS,metric) && metric!==rankingMetric){ rankingMetric=metric; render(); }
+  if(metric && RANK_METRICS.includes(metric) && metric!==rankingMetric){ rankingMetric=metric; render(); }
   const more=event.target.closest('[data-rank-more]');
   if(more) loadRanking(more.parentElement,rankingMetric,Number(more.dataset.offset));
 });

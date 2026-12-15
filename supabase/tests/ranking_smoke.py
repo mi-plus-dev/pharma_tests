@@ -60,6 +60,8 @@ def main():
         click(public, "Закрыть")
         public.get_by_role("button", name="Серия", exact=True).click()
         expect(public.locator(".rank-podium")).to_contain_text("2 ответа")
+        public.locator('[data-rank-metric="tests"]').click()
+        expect(entry.locator(".rank-score")).to_have_text("5 тестов")
         # During a staged rollout the old ranking can still show the selected result.
         public.route("**/rpc/study_leaderboard_members", lambda route: route.fulfill(
             status=404, content_type="application/json", body='{"code":"PGRST202"}'
