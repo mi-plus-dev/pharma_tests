@@ -1423,7 +1423,7 @@ const $id = id => document.getElementById(id);
 const svgIcon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 function menuIcon(name){
   return `<svg class="menu-icon" viewBox="0 0 100 100" aria-hidden="true">
-    <rect class="menu-frame-light" x="8" y="8" width="84" height="84" rx="22" stroke-width="6.5" stroke="var(--icon-frame)" fill="var(--card)"/>
+    <rect class="menu-frame-light" x="8" y="8" width="84" height="84" rx="31" stroke-width="6.5" stroke="var(--icon-frame)" fill="var(--card)"/>
     <use class="menu-frame-dark" href="icons/navigation.svg#dark-frame"/>
     <use class="menu-glyph" href="icons/navigation.svg#${name}"/>
   </svg>`;
