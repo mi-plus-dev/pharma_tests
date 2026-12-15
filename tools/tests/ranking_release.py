@@ -50,6 +50,25 @@ def local_ranking(browser, url):
     expect(page.locator(".rank-score")).to_have_text(["2 теста", "1 тест"])
     page.locator('[data-rank-metric="streak"]').click()
     expect(page.locator(".place-1 .rank-score")).to_have_text("3 ответа")
+    for width, dark in [(320, True), (400, False)]:
+        page.set_viewport_size({"width": width, "height": 720})
+        page.evaluate("dark => setTheme(dark)", dark)
+        expect(page.locator(".rank-step")).to_have_count(3)
+        sheets = page.locator(".rank-step").evaluate_all("""nodes => nodes.map(node => {
+            const box = node.getBoundingClientRect();
+            const style = getComputedStyle(node);
+            return {x: box.x, y: box.y, bottom: box.bottom, art: style.backgroundImage,
+                    aligned: node.parentElement.querySelector('.rank-score').getBoundingClientRect().bottom <= box.top};
+        })""")
+        gold, silver, bronze = sheets
+        assert silver["x"] < gold["x"] < bronze["x"]
+        assert gold["y"] < silver["y"] < bronze["y"]
+        assert all(abs(sheet["bottom"] - gold["bottom"]) <= 4 and sheet["aligned"] and
+                   "icons/podium.svg" in sheet["art"] for sheet in sheets)
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    page.locator(".place-3 .rank-open").click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.keyboard.press("Escape")
     for metric in ("recipes", "streak", "tests"):
         page.locator(f'[data-rank-metric="{metric}"]').click()
         page.get_by_role("button", name="Открыть профиль: Аня", exact=False).click()
@@ -276,6 +295,7 @@ def update(browser, url, root, current):
     field.fill("Exempli secundi")
     page.reload()
     expect(field).to_have_value("Exempli secundi")
+    assert page.evaluate("caches.match('./icons/podium.svg').then(response => !!response?.ok)")
     assert page.evaluate(state) == before
     page.close()
 

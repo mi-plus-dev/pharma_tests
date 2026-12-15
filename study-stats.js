@@ -340,7 +340,7 @@ function rankMember(row,placement,metric,photosById){
   const action=row.profile || row.member_id ? 'Открыть профиль' : 'Посмотреть результат';
   const open=cached ? '' : `<button type="button" class="rank-open" aria-haspopup="dialog" aria-label="${action}: ${esc(name)}, место ${placement}"></button>`;
   return `<li class="${className}" value="${placement}">${open}${podium
-    ? `${avatar}${identity}${score}${cached?'':`<span class="rank-link" aria-hidden="true">${action} ›</span>`}<span class="rank-step" aria-label="Место ${placement}">${placement}</span>`
+    ? `${avatar}${identity}${score}${cached?'':`<span class="rank-link" aria-hidden="true">${action} ›</span>`}<span class="rank-step"><span class="sr-only">Место ${placement}</span></span>`
     : `<span class="rank-position">${placement}</span>${avatar}${identity}${score}`}</li>`;
 }
 // Публичный профиль отдаёт три показателя. Число тестов берём из рейтинга

@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="540" height="240" viewBox="0 0 540 240">
+  <title>Рецептурные бланки пьедестала — серебро, золото, бронза</title>
+  <defs>
+    <!-- Три полосы шириной 180. Нижние края совпадают. -->
+    <radialGradient id="silver" cx=".43" cy=".4" r=".73">
+      <stop stop-color="#fdfdfd"/><stop offset=".74" stop-color="#ededee"/>
+      <stop offset=".92" stop-color="#dcdcdc"/><stop offset="1" stop-color="#c1bfc1"/>
+    </radialGradient>
+    <radialGradient id="gold" cx=".51" cy=".42" r=".71">
+      <stop stop-color="#fffcf0"/><stop offset=".69" stop-color="#fff7df"/>
+      <stop offset=".91" stop-color="#ffedc3"/><stop offset="1" stop-color="#f2d394"/>
+    </radialGradient>
+    <radialGradient id="bronze" cx=".54" cy=".42" r=".71">
+      <stop stop-color="#fffaf5"/><stop offset=".72" stop-color="#fbf1ea"/>
+      <stop offset=".95" stop-color="#f0dfd4"/><stop offset="1" stop-color="#dfc5b6"/>
+    </radialGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#7c5c37" stop-opacity=".13"/><stop offset=".06" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".88" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#755331" stop-opacity=".14"/>
+    </linearGradient>
+    <linearGradient id="shine" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".52"/><stop offset=".045" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".93" stop-color="#b68134" stop-opacity="0"/><stop offset="1" stop-color="#b68134" stop-opacity=".12"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".9"/><stop offset=".33" stop-color="#fff" stop-opacity=".6"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".04"/><stop offset=".7" stop-color="#351604" stop-opacity=".24"/>
+    </linearGradient>
+    <linearGradient id="foil">
+      <stop stop-color="#fff" stop-opacity=".72"/><stop offset=".18" stop-color="#fff" stop-opacity=".03"/>
+      <stop offset=".3" stop-color="#fff" stop-opacity=".34"/><stop offset=".57" stop-color="#fff" stop-opacity=".01"/>
+      <stop offset=".89" stop-color="#fff" stop-opacity=".36"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/>
+    </linearGradient>
+    <linearGradient id="goldInk" x1="0" y1="0" x2=".95" y2=".33">
+      <stop stop-color="#875019"/><stop offset=".24" stop-color="#e7b246"/><stop offset=".44" stop-color="#966115"/>
+      <stop offset=".64" stop-color="#d89c22"/><stop offset=".9" stop-color="#a26512"/><stop offset="1" stop-color="#c28c2d"/>
+    </linearGradient>
+    <linearGradient id="silverInk" x2=".9" y2=".45">
+      <stop stop-color="#526274"/><stop offset=".24" stop-color="#9ca5b0"/>
+      <stop offset=".66" stop-color="#52637a"/><stop offset="1" stop-color="#8c96a0"/>
+    </linearGradient>
+    <linearGradient id="bronzeInk" x2=".95" y2=".4">
+      <stop stop-color="#925c3c"/><stop offset=".29" stop-color="#cb9c7e"/>
+      <stop offset=".72" stop-color="#956246"/><stop offset="1" stop-color="#bd8f74"/>
+    </linearGradient>
+
+    <!-- Загнутый угол и заголовок бланка. -->
+    <path id="turn" d="M-26 0Q-22-1-22-7C-22-19-19-21-9-21Q-2-21 0-25Q-1-21-7-15L-17-5Q-21-1-26 0"/>
+    <g id="corner">
+      <use xlink:href="#turn"/>
+      <use xlink:href="#turn" fill="url(#fold)"/>
+      <path d="M-25-1C-18-8-27-20-10-21Q-3-21-1-24" stroke="white" opacity=".56" fill="none" stroke-width=".95"/>
+    </g>
+    <g id="rx">
+      <path fill-rule="evenodd" d="M3 0H14C25 0 23 10 14 12L19 21L23 17Q24 16 21 16L21 15H30L29.8 16Q27 16 25 18L20 23L24 30Q25 32 28 32L27.8 33H17L17.2 32Q21 32 20 30L17.5 25L12 30Q10 32 14 32L13.8 33H5L5.2 32Q8 32 10 30L16.6 23.5L11 12.5H7.7L6 19Q5.5 21 9 21L8.7 22H-1L-.8 21Q2 21 2.5 19L6.6 3Q7 1 2.7 1ZM8 11.3H10.6C18 11.3 20.6 1.4 13 1.4H10.6Z"/>
+    </g>
+    <g id="header">
+      <use xlink:href="#rx" x="8" y="0" transform="scale(.95 1)"/>
+      <g text-anchor="end" font-family="Times New Roman,serif" font-weight="bold" letter-spacing="1">
+        <text x="142" y="12" font-size="7.5">РЕЦЕПТ</text>
+        <text x="142" y="25" font-size="6.3" letter-spacing=".65">ФОРМА № 107-1/У</text>
+      </g>
+      <path d="M0 45H146" stroke-width=".85" stroke="currentColor"/>
+      <rect y="44.45" width="146" height="1.1" fill="url(#foil)"/>
+    </g>
+
+    <!-- Росчерки выполнены кривыми, чтобы не зависеть от рукописных шрифтов устройства. -->
+    <g id="notes" fill="none" opacity=".8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path opacity=".18" stroke-width=".8" d="M0 12H143M0 35H142M0 57H141M0 79H73M0 118H67"/>
+      <g stroke-width=".61">
+        <path d="M10 18L32 2Q17 15 27 10L32 8L29 12Q38 9 42 9L35 11L43 10L40 12Q52 7 58 7L53 11L61 8L57 11L65 10L48 17Q69 7 78 7L68 12L81 9Q70 13 87 10L83 12L101 8L95 11L108 9Q96 14 126 8L118 11L134 9L124 13M21 11Q80 11 139 9"/>
+        <path d="M8 39L31 26L18 36L29 32L24 35L38 32L34 35L49 31L43 35L57 32L38 41Q57 31 66 31L56 35L73 31Q59 37 78 33L87 31L82 34L100 32L91 35L119 32M15 35L105 32"/>
+        <path d="M9 58C15 54 28 51 35 53Q22 53 24 55L36 54Q31 59 46 53L40 56L55 54Q45 57 64 54L56 56L82 54L68 57M17 56L82 55"/>
+        <path d="M7 126L33 105L16 120L37 112L28 118L50 113L43 118L57 114L53 117L70 113L62 117L75 114M13 116L68 118"/>
+      </g>
+    </g>
+
+    <g id="shortNotes" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" opacity=".82">
+      <path opacity=".2" stroke-width=".8" d="M0 13H140M0 36H140M0 57H75M0 98H66"/>
+      <g stroke-width=".63">
+        <path d="M7 17Q21 9 30 1L16 13Q36 6 25 13L43 8Q28 15 51 9L46 13L60 9L41 18C47 14 67 8 74 9L63 13L78 11L73 13Q88 9 99 10Q84 14 110 10L105 13L135 9M12 12L126 11"/>
+        <path d="M6 39L29 26L18 36L24 33L20 36L37 32L31 35L48 31L40 35L56 32L35 42Q49 34 71 30L58 35L75 32L69 35L97 31L83 35L110 32M9 35L97 34"/>
+        <path d="M8 104Q23 89 34 85L16 99L34 92Q14 100 50 93L43 97Q51 94 59 94L53 98L69 95M13 95L66 98"/>
+      </g>
+    </g>
+
+    <!-- Лавровый венок и печати. -->
+    <path id="sprig" d="M0 0Q-5.8-2.8-3.9-8.1Q.6-5 .3-.6Q.5-5.3 5.6-6.4Q4.2-1.4 0 0Z"/>
+    <g id="branch">
+      <path d="M4 23C-23 23-32-3-15-17" stroke="currentColor" stroke-width=".75" fill="none"/>
+      <use xlink:href="#sprig" transform="translate(-4 22) rotate(-79) scale(.93)"/>
+      <use xlink:href="#sprig" transform="translate(-10 20) rotate(-58) scale(.94)"/>
+      <use xlink:href="#sprig" transform="translate(-15 17) rotate(-43) scale(.9)"/>
+      <use xlink:href="#sprig" transform="translate(-19 13) rotate(-30) scale(.88)"/>
+      <use xlink:href="#sprig" transform="translate(-22 8) rotate(-16) scale(.83)"/>
+      <use xlink:href="#sprig" transform="translate(-23 2) rotate(3) scale(.79)"/>
+      <use xlink:href="#sprig" transform="translate(-22 -4) rotate(18) scale(.73)"/>
+      <use xlink:href="#sprig" transform="translate(-20 -9) rotate(28) scale(.68)"/>
+      <path d="M-17-14Q-16-21-9-22Q-12-16-17-14"/>
+    </g>
+    <g id="seal">
+      <circle r="31" fill="none" stroke="currentColor" opacity=".2" stroke-width="4"/>
+      <circle r="30.6" stroke="currentColor" stroke-width="1.3" fill="none"/>
+      <circle r="29" stroke="#fff" opacity=".88" fill="none"/>
+      <circle r="27.9" stroke="currentColor" opacity=".3" fill="none" stroke-width=".5"/>
+      <use xlink:href="#branch"/>
+      <use xlink:href="#branch" transform="scale(-1 1)"/>
+    </g>
+    <path id="one" d="M-6-6L4-12H6L2 7Q1.5 10 7 10L6.6 11.6H-10L-9.6 10Q-4 10-3.5 7L-.8-5.8Q-.6-8-5.7-5Z"/>
+    <path id="two" d="M-9-4Q-7-12 2-12C12-12 12-4 6 0L-5 7H3Q7 7 9 4L10 4L7 12H-12L-11.7 10C-7 6 4-.8 3.5-6C3-11-4-10-7.5-3.6Z"/>
+    <path id="three" d="M-8-6Q-5-13 3-12C12-11 10-3 3-1C14 3 6 14-6 12C-15 11-11 5-7 8Q0 14 2 6Q3 0-4 1L-3.6-.6Q4-3 3-7Q.5-12-7-5Z"/>
+  </defs>
+  <defs>
+    <path id="left" d="M22 44H165Q177 44 177 55L174 215Q174 220 170 224L158 236Q155 239 149 239H15Q3 239 4 227L10 56Q10 44 22 44Z"/>
+    <path id="center" d="M15 1.5H164Q176 1.5 176.5 14L179 212Q179 217 174 222L161 235Q157 239 149 239H12Q1 239 1 227L3 15Q3 1.5 15 1.5Z"/>
+    <path id="right" d="M14 54H153Q166 54 166 66L170 217Q170 221 165 226L154 236Q150 239 144 239H16Q4 239 4 227L1 66Q1 54 14 54Z"/>
+  </defs>
+
+  <g>
+    <use xlink:href="#left" fill="url(#silver)" stroke="#d3d3d5" stroke-width="1.5"/>
+    <use xlink:href="#left" fill="url(#edge)" opacity=".55"/>
+    <use xlink:href="#left" fill="url(#shine)" opacity=".4"/>
+    <use xlink:href="#left" transform="translate(2.4 2.5) scale(.975 .98)" stroke="#fff" fill="none" opacity=".58"/>
+    <use xlink:href="#header" transform="translate(26 57) skewX(-2) scale(.94 .92)" color="#646d73" fill="#646d73"/>
+    <use xlink:href="#shortNotes" transform="translate(24 116) skewX(-2) scale(.95 .95)" color="#485466"/>
+    <g transform="translate(128 193) scale(.84 .75)" color="#8290a1" fill="url(#silverInk)" opacity=".9">
+      <use xlink:href="#seal"/>
+      <use xlink:href="#two" transform="skewX(4) scale(.9 .98)"/>
+    </g>
+    <use xlink:href="#corner" transform="translate(174 239) scale(1.02)" fill="#9d999a"/>
+  </g>
+
+  <g transform="translate(180)">
+    <use xlink:href="#center" fill="url(#gold)" stroke="#f4cf74" stroke-width="2"/>
+    <use xlink:href="#center" fill="url(#edge)" opacity=".4"/>
+    <use xlink:href="#center" fill="url(#shine)"/>
+    <use xlink:href="#center" transform="translate(2 2) scale(.978 .982)" stroke="#fffcdd" fill="none"/>
+    <use xlink:href="#header" transform="translate(17 16)" color="#696344" fill="#696344"/>
+    <use xlink:href="#notes" transform="translate(18 85)" color="#51594b"/>
+    <g transform="translate(126 184) scale(1.02 .93)" color="#d19b27">
+      <circle r="30" fill="#ffdc70" opacity=".29"/>
+      <use xlink:href="#seal" fill="url(#goldInk)"/>
+      <use xlink:href="#one" transform="skewX(5) scale(.9 .96)" fill="url(#goldInk)"/>
+    </g>
+    <use xlink:href="#corner" transform="translate(179 239) scale(1.08)" fill="#efb240"/>
+  </g>
+
+  <g transform="translate(360)">
+    <use xlink:href="#right" fill="url(#bronze)" stroke="#dfc5b6" stroke-width="1.5"/>
+    <use xlink:href="#right" fill="url(#edge)" opacity=".8"/>
+    <use xlink:href="#right" fill="url(#shine)" opacity=".8"/>
+    <use xlink:href="#right" transform="translate(2 2.5) scale(.976 .98)" stroke="#fff9f5" fill="none" opacity=".7"/>
+    <use xlink:href="#header" transform="translate(15 66) skewX(1) scale(.94 .91)" color="#836b5b" fill="#836b5b"/>
+    <use xlink:href="#shortNotes" transform="translate(17 120) skewX(1) scale(.9 .92)" color="#67554a"/>
+    <g transform="translate(125 194) scale(.83 .74)" color="#b9815c" fill="url(#bronzeInk)" opacity=".9">
+      <use xlink:href="#seal"/>
+      <use xlink:href="#three" transform="scale(.9 1)"/>
+    </g>
+    <use xlink:href="#corner" transform="translate(170 239) scale(1.02)" fill="#d4ae95"/>
+  </g>
+</svg>
