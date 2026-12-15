@@ -99,6 +99,12 @@ def ranking(browser, url, legacy):
         calls.append(name)
         if name == "study_answer_streak_version":
             return route.fulfill(json=2)
+        if name == "study_ranking_state":
+            if legacy:
+                return route.fulfill(status=404, json={"code": "PGRST202"})
+            if unavailable:
+                return route.fulfill(status=503, json={})
+            return route.fulfill(json={"version": f"{args['metric']}-{size}", "phrase": "Каждый день понемногу"})
         if name == "study_ranking_version":
             if legacy:
                 return route.fulfill(status=404, json={"code": "PGRST202"})
@@ -134,6 +140,9 @@ def ranking(browser, url, legacy):
     expect(page.locator(".place-1 img")).to_have_count(1)
     assert calls.count("study_member_avatars") == 1
     assert calls.count("study_member_profile") == (10 if legacy else 0), (legacy, calls)
+    if not legacy:
+        expect(page.locator(".victory")).to_contain_text("Каждый день понемногу")
+        expect(page.locator(".victory button")).to_have_count(0)
     saved = page.evaluate("async()=> (await rankSnapshot('recipes')).places")
     for i, entry in enumerate(saved):
         expected = {"place": i+1, "avatar": photo if i == 0 else "", "display_name": f"Участник {i}"}
@@ -148,7 +157,7 @@ def ranking(browser, url, legacy):
     expect(page.locator(".podium-member")).to_have_count(2)
     expect(page.locator(".place-1 img")).to_have_count(1)
     expected = ["study_leaderboard_members"] if legacy else [
-        "study_ranking_version", "study_leaderboard_members", "study_member_avatars"]
+        "study_ranking_state", "study_leaderboard_members", "study_member_avatars"]
     assert calls[before:] == ["study_answer_streak_version", *expected], calls[before:]
     size = 1
     page.locator('[data-rank-metric="tests"]').click()
@@ -171,7 +180,7 @@ def ranking(browser, url, legacy):
         before = len(calls)
         page.get_by_role("button", name="Рецепты", exact=True).click()
         page.wait_for_function("!document.getElementById('rankingResults').rankPending")
-        assert calls[before:] == ["study_ranking_version"], calls[before:]
+        assert calls[before:] == ["study_ranking_state"], calls[before:]
         size = 2
         page.get_by_role("button", name="Серия", exact=True).click()
         page.wait_for_function("!document.getElementById('rankingResults').rankPending")

@@ -382,7 +382,70 @@ function insertRankMember(container,row,place,metric,batch,photosById){
   target.insertAdjacentHTML('beforeend',rankMember(row,place,metric,photosById));
   if(!row.cached) return bindRankMember(target.lastElementChild,row,metric,batch,photosById);
 }
+const victoryLimit=80;
+const victoryKey=metric=>'pharma-victory-'+metric;
+function showVictory(container,metric,phrase,leader){
+  const bubble=container.querySelector('.victory');
+  bubble.hidden=!phrase && !leader;
+  bubble.innerHTML=`<strong>Рецепт победы</strong>
+    ${phrase ? '<p>'+esc(phrase)+'</p>' : ''}
+    ${leader ? `<button type="button" aria-haspopup="dialog" aria-label="${phrase?'Изменить':'Написать'} рецепт победы">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 16 16.5 3.5a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/>
+      </svg></button>` : ''}`;
+  if(leader) bubble.querySelector('button').onclick=()=>editVictory(container,metric,phrase);
+}
+function editVictory(container,metric,phrase){
+  const owner=container.rankOwner;
+  openSheet(`<h2 class="sheet-title" id="sheetTitle">Рецепт победы</h2>
+    <p class="sheet-text">Фраза видна всем в рейтинге «${STUDY_METRICS[metric].tab}». Она останется здесь, пока лидер её не изменит.</p>
+    <textarea class="input victory-input" rows="3" aria-label="Рецепт победы" placeholder="Напишите свою фразу"></textarea>
+    <div class="victory-count"></div><p role="alert" class="my-meta is-bad"></p>
+    <div class="actions actions-even">
+      <button type="button" class="btn btn-secondary" data-act="close">Отмена</button>
+      <button type="button" class="btn btn-primary" id="saveVictory">Сохранить</button>
+    </div>`);
+  const input=sheetRoot.querySelector('textarea'), save=$id('saveVictory');
+  const error=sheetRoot.querySelector('[role=alert]'), count=sheetRoot.querySelector('.victory-count');
+  input.value=phrase;
+  function update(){
+    const chars=Array.from(input.value.replace(/\s+/gu,' ')).slice(0,victoryLimit);
+    const value=chars.join('');
+    if(input.value!==value) input.value=value;
+    count.textContent=chars.length+' / '+victoryLimit;
+    save.disabled=!value.trim() || value.trim()===phrase;
+  }
+  input.oninput=e=>{ if(!e.isComposing) update(); };
+  input.oncompositionend=update;
+  update();
+  input.focus({preventScroll:true});
+  save.onclick=async()=>{
+    const value=input.value.trim();
+    save.disabled=input.disabled=true;
+    error.textContent='';
+    try{
+      const allowed=profileAuth.remote
+        ? await profileAuth.studyRpc('save_victory_recipe',{metric,phrase:value},owner)
+        : owner && localLeaders(metric)[0]?.id===owner;
+      if(!allowed){
+        if(save.isConnected) error.textContent='Изменить фразу может только действующий лидер. Откройте рейтинг заново.';
+        if(container.isConnected) loadRanking(container,metric);
+        return;
+      }
+      if(!profileAuth.remote && !store.set(victoryKey(metric),value)) throw new Error();
+      if(save.isConnected) closeSheet();
+      if(container.isConnected && studyOwner()===owner){
+        showVictory(container,metric,value,true);
+        container.querySelector('.victory button').focus({preventScroll:true});
+      }
+    }catch{
+      error.textContent='Не удалось сохранить фразу. Попробуйте ещё раз.';
+      save.disabled=input.disabled=false;
+    }
+  };
+}
 const rankPages=new Map();
+let rankStateAvailable=true;
 let rankVersionAvailable=true;
 async function startRanking(container,metric){
   rankAvatarObserver?.disconnect();
@@ -431,7 +494,7 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
   container.rankPending=true;
   if(!initial){ more.disabled=true; status.textContent='Загружаем ещё…'; }
   try{
-    let rows,version=null;
+    let rows,version=null,phrase=null;
     const owner=studyOwner();
     if(remote){
       if(metric==='streak' && !await hasRemoteAnswerStreak()){
@@ -441,12 +504,18 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
       }
       await syncStudy(owner).catch(()=>{});
       if(initial && rankVersionAvailable){
-        version=await profileAuth.studyRpc('study_ranking_version',{metric});
+        const state=rankStateAvailable ? await profileAuth.studyRpc('study_ranking_state',{metric}) : null;
+        if(!state) rankStateAvailable=false;
+        version=state?.version ?? await profileAuth.studyRpc('study_ranking_version',{metric});
+        phrase=state?.phrase ?? null;
         if(version===null) rankVersionAvailable=false;
       }
       if(!container.isConnected || owner!==studyOwner()) return;
       const previous=container.rankPage;
-      if(initial && version && previous?.version===version && previous.owner===owner) return;
+      if(initial && version && previous?.version===version && previous.owner===owner){
+        if(phrase!==null) showVictory(container,metric,phrase,previous.rows[0]?.mine && !!owner);
+        return;
+      }
       const args={metric,start_at:offset};
       rows=await profileAuth.studyRpc('study_leaderboard_members',args) ?? await profileAuth.studyRpc('study_leaderboard',args);
       if(!container.isConnected || owner!==studyOwner()) return;
@@ -461,6 +530,10 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
       }
     }else rows=localLeaders(metric).slice(offset,offset+rankPageSize+1);
     if(!container.isConnected) return;
+    if(initial){
+      if(!remote) phrase=store.get(victoryKey(metric)) || '';
+      if(phrase!==null) showVictory(container,metric,phrase,rows[0]?.mine && !!owner);
+    }
     const page={owner,rows,version,photos:new Map()};
     if(initial && remote) rankPages.set(metric,page);
     const readers=paintRankPage(container,metric,page,offset,true);
@@ -557,6 +630,7 @@ function viewRanking(){
     <div class="rank-tabs" role="group" aria-label="Показатель рейтинга">${RANK_METRICS.map(key=>`<button type="button" data-rank-metric="${key}" aria-pressed="${key===metric}">${STUDY_METRICS[key].tab}</button>`).join('')}</div>
     <section class="ranking-results" id="rankingResults">
     <h2>${STUDY_METRICS[metric].label}</h2><p>${STUDY_METRICS[metric].hint}</p>
+    <div class="victory" hidden></div>
     <ol class="rank-podium" aria-label="Пьедестал"></ol><ol class="rank-list" start="4" aria-label="Остальные участники"></ol>
     <p role="status" data-rank-status></p><button type="button" class="btn btn-secondary" data-rank-more hidden>Показать ещё</button></section>`;
 }
