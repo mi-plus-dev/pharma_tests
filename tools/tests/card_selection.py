@@ -193,6 +193,37 @@ def verify(page, url, chromium):
     page.reload()
     expect(name).to_have_value("Labetaloli")
     verify_desktop(page)
+    # Reproduce a long drag and reversal on the checked answer, starting at “Проверка”.
+    page.evaluate("""() => {
+      jumpTo(1);
+      Object.assign(cur().state[1].typed, {latin:'Test',group:'test',dose:'1'});
+      check();
+    }""")
+    caption = page.locator(".wr-compare caption")
+    caption.wait_for()
+    page.wait_for_timeout(550)
+    for path, expected in [([110,240,170,74], 1), ([-100,-230,-70], 1),
+                           ([210,80,-60], 2), ([120,105], 1)]:
+        target = caption if page.evaluate("cur().pos") == 1 else card
+        shifts = target.evaluate("""(node, path) => {
+          const start = path[0] > 0 ? 110 : 270;
+          const send = (type, x) => node.dispatchEvent(new PointerEvent(type, {
+            bubbles:true, pointerId:41, pointerType:'touch', isPrimary:true,
+            clientX:start+x, clientY:350
+          }));
+          send('pointerdown', 0);
+          const origin = node.getBoundingClientRect().x;
+          const shifts = path.map(x => {
+            send('pointermove', x);
+            return Math.round(node.getBoundingClientRect().x - origin);
+          });
+          send('pointerup', path[path.length-1]);
+          return shifts;
+        }""", path)
+        assert shifts == path, shifts
+        page.wait_for_timeout(450)
+        assert page.evaluate("cur().pos") == expected, path
+    expect(caption).to_be_visible()
     assert not errors, errors
 
 

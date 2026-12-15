@@ -1749,7 +1749,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v237';
+const APP_VERSION = 'v238';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -4367,13 +4367,12 @@ function swipeConfig(){
 }
 (function(){
   const SWIPE_DISTANCE = 48, FLICK_DISTANCE = 40, FLICK_MS = 160, HOLD_MS = 350;
-  let startedAt = 0, onButton = false;
+  let startedAt = 0, onButton = false, peak = 0;
   let el = null, cfg = null, sx = 0, sy = 0, dx = 0, active = false, locked = false, pid = null, suppress = false;
   function followPointer(){
     let x = dx;
     if((x<0 && !cfg.canNext) || (x>0 && !cfg.canPrev)) x = x/4; // сопротивление, если дальше нельзя
     el.style.transform = `translateX(${x}px)`;
-    el.style.opacity = String(Math.max(0.4, 1 - Math.abs(x)/320));
   }
   view.addEventListener('pointerdown', e => {
     if(!e.isPrimary){ end(false); return; }
@@ -4386,7 +4385,7 @@ function swipeConfig(){
     startedAt = e.timeStamp;
     cfg = swipeConfig();
     if(!cfg) return;
-    el = card; sx = e.clientX; sy = e.clientY; dx = 0; active = true; locked = false; pid = e.pointerId;
+    el = card; sx = e.clientX; sy = e.clientY; dx = 0; peak = 0; active = true; locked = false; pid = e.pointerId;
   });
   view.addEventListener('mousedown', e => {
     if(!active || !el.contains(e.target) || e.button!==0) return;
@@ -4420,6 +4419,9 @@ function swipeConfig(){
         el.style.transition = 'none';
       } else return;
     }
+    // После пересечения начальной точки отслеживаем уже другую сторону.
+    if(mx * dx <= 0) peak = 0;
+    peak = Math.max(peak, Math.abs(mx));
     dx = mx;
   }
   document.addEventListener('pointermove', e => {
@@ -4469,7 +4471,9 @@ function swipeConfig(){
     // Быстрый жест может закончиться до первого полного pointermove.
     const threshold = e.timeStamp-startedAt < FLICK_MS ? FLICK_DISTANCE : SWIPE_DISTANCE;
     if(locked || Math.abs(e.clientX-sx)>=threshold) trackPointer(e);
-    end(Math.abs(dx)>=threshold && !hasTextSelection());
+    // Возврат хотя бы на половину пути отменяет перелистывание даже за порогом.
+    const distance = Math.abs(dx);
+    end(distance>=threshold && distance>peak/2 && !hasTextSelection());
   });
   document.addEventListener('pointercancel', e => { if(e.pointerId===pid) end(false); });
   window.addEventListener('blur', () => end(false));
