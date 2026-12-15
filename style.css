@@ -173,7 +173,7 @@ svg{display:block;flex:none}
 
 /* ===================== Карточка вопроса ===================== */
 .card{position:relative;margin-top:4px;padding:22px 18px 20px;border:2px solid var(--edge);border-radius:var(--r-lg);background:var(--card);box-shadow:var(--shadow)}
-.card[data-swipe]{will-change:transform;touch-action:pan-y pinch-zoom;-webkit-touch-callout:default}
+.card[data-swipe]{touch-action:pan-y pinch-zoom;-webkit-touch-callout:default}
 .card[data-swipe] button:disabled{pointer-events:none}
 @media (pointer:fine){
   .card[data-swipe]{cursor:grab}
