@@ -1422,7 +1422,7 @@ const $id = id => document.getElementById(id);
 
 const svgIcon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 function menuIcon(name){
-  return `<svg class="menu-icon" viewBox="0 0 100 100" aria-hidden="true"><use href="icons/navigation.svg#${name}"/></svg>`;
+  return `<svg class="menu-icon" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" stroke-width="6.5" stroke="var(--icon-ring)" fill="var(--card)"/><use href="icons/navigation.svg#${name}"/></svg>`;
 }
 const ICON = {
   check: svgIcon('<path d="M4.5 12l5 5 10-10"/>'),
@@ -1707,7 +1707,7 @@ function viewMenu(){
       <div class="rx-rows">
         ${row('data-act="howWrite"', 'Как писать рецепты', 'guide')}
         ${row('data-act="go" data-mode="cardsMenu"', 'Карточки', 'cards')}
-        ${row('data-act="go" data-mode="tests"', 'Тесты', 'tests')}
+        ${row('data-act="go" data-mode="tests"', 'Тесты', 'home-tests')}
       </div>
     </section>
     <section class="rx-menu-group" aria-labelledby="rx-menu-other">

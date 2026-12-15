@@ -16,6 +16,8 @@
   --edge:var(--ink);                 /* цвет контуров (2px) */
   --hardc:rgba(24,39,33,.92);        /* цвет жёсткой тени */
   --accent:var(--green);
+  --icon-ring:#116BC5;
+  --icon-glyph:#0B253E;
  
  
   --btn:var(--green);
