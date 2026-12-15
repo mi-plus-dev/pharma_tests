@@ -75,9 +75,9 @@ def ranking(browser, url, legacy):
     assert calls.count("study_member_profile") == (10 if legacy else 0), (legacy, calls)
     saved = page.evaluate("async()=> (await rankSnapshot('recipes')).places")
     for i, entry in enumerate(saved):
-        expected = {"place": i+1, "avatar": photo if i == 0 else ""}
+        expected = {"place": i+1, "avatar": photo if i == 0 else "", "display_name": f"Участник {i}"}
         if i < 3:
-            expected.update(member_id=str(i), display_name=f"Участник {i}", score=10-i)
+            expected.update(member_id=str(i), score=10-i)
         assert entry == expected
     before = len(calls)
     size = 2
@@ -130,7 +130,9 @@ def ranking(browser, url, legacy):
     expect(page.locator(".rank-podium .rank-score")).to_have_text(["10 рецептов","9 рецептов","8 рецептов"])
     expect(page.locator(".place-1 img")).to_have_count(1)
     expect(page.locator(".place-2 .rank-avatar")).to_have_text("У1")
-    expect(page.locator(".rank-list .rank-name, .rank-list .rank-score")).to_have_count(0)
+    expect(page.locator(".rank-list .rank-name")).to_have_text([f"Участник {i}" for i in range(3, 10)])
+    expect(page.locator(".rank-list .rank-avatar").last).to_have_text("У9")
+    expect(page.locator(".rank-list .rank-score")).to_have_count(0)
     if not legacy:
         size = 10
         unavailable = False
@@ -140,7 +142,18 @@ def ranking(browser, url, legacy):
           window.dispatchEvent(new Event('online'));
         }""")
         expect(page.locator(".rank-name")).to_have_count(10)
+        expect(page.locator(".rank-list .rank-score")).to_have_count(7)
         assert page.evaluate("savedLeader===document.activeElement && savedLeader.isConnected")
+        # v218 saved names on the podium only. Backfill the other names without a ranking change.
+        page.evaluate("""async() => {
+          const snap=await rankSnapshot('recipes'), db=await openRankDatabase();
+          for(const entry of snap.places.slice(3)) delete entry.display_name;
+          const tx=db.transaction('snapshots','readwrite');
+          tx.objectStore('snapshots').put(snap,rankCacheKey('recipes'));
+          await new Promise(resolve=>tx.oncomplete=resolve);
+        }""")
+        page.reload()
+        wait_snapshot("recipes", lambda snap: snap["places"][-1].get("display_name") == "Участник 9")
         # Migrate the photo-only snapshot even when the version on the server is identical.
         page.evaluate("""async() => {
           const snap=await rankSnapshot('recipes'), db=await openRankDatabase();

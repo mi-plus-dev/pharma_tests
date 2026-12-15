@@ -201,10 +201,9 @@ async function saveRankCache(metric,readers,page){
         try{ return await read(); }catch{ photosComplete=false; return ''; }
       }));
       group.forEach((avatar,j)=>{
-        const index=i+j, entry={place:index+1,avatar:avatar || ''};
+        const index=i+j, row=page.rows[index];
+        const entry={place:index+1,avatar:avatar || '',display_name:publicLabel(row.display_name) || 'Участник'};
         if(index<3){
-          const row=page.rows[index];
-          entry.display_name=publicLabel(row.display_name) || 'Участник';
           entry.score=row.score;
           if(row.member_id) entry.member_id=row.member_id;
           else if(row.mine) entry.mineFor=page.owner;
@@ -325,9 +324,10 @@ function rankMember(row,placement,metric,photosById){
   const cached=row.cached;
   const name=publicLabel(row.display_name) || 'Участник';
   const photo=cached ? row.avatar : row.profile?.avatar ?? photosById?.get(row.member_id) ?? cachedRankPhoto(row.member_id);
-  const picture=photo ? `<img src="${esc(photo)}" alt="">` : cached ? '' : esc(rankInitials(row));
+  const missingName=cached && !row.display_name; // Старый кэш мог содержать только фото.
+  const picture=photo ? `<img src="${esc(photo)}" alt="">` : missingName ? '' : esc(rankInitials(row));
   const avatar=`<span class="rank-avatar" aria-hidden="true">${picture}</span>`;
-  const identity=cached ? '' : `<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
+  const identity=missingName ? '' : `<span class="rank-name">${esc(name)}${row.mine?' <small>Вы</small>':''}</span>`;
   const unit=metric==='streak' ? plural(row.score,'ответ','ответа','ответов') :
     metric==='recipes' ? plural(row.score,'рецепт','рецепта','рецептов') :
     metric==='mistakes' ? plural(row.score,'ошибка','ошибки','ошибок') : '';
@@ -383,7 +383,7 @@ async function startRanking(container,metric){
           photos.set(member_id,entry.avatar);
           podium.push(row);
           insertRankMember(container,row,entry.place,metric,null,photos);
-        }else insertRankMember(container,{avatar:entry.avatar,cached:true},entry.place,metric);
+        }else insertRankMember(container,{avatar:entry.avatar,display_name:entry.display_name,cached:true},entry.place,metric);
       }
       if(snapshot.format===2 && podium.length===snapshot.places.length){
         // Весь рейтинг поместился на пьедестале. Для проверки достаточно версии.
@@ -447,8 +447,12 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
     const page={owner,rows,version,photos:new Map()};
     if(initial && remote) rankPages.set(metric,page);
     const readers=paintRankPage(container,metric,page,offset,true);
-    if(initial && remote && (container.rankSnapshot?.format!==2 || !version || container.rankSnapshot.version!==version))
-      saveRankCache(metric,readers.slice(0,rankCacheLimit),page);
+    if(initial && remote){
+      const snapshot=container.rankSnapshot;
+      // Дополняем старые места 4–10 именами, даже если версия рейтинга не изменилась.
+      if(snapshot?.format!==2 || !version || snapshot.version!==version || snapshot.places.some(entry=>!entry.display_name))
+        saveRankCache(metric,readers.slice(0,rankCacheLimit),page);
+    }
   }catch{
     if(!container.isConnected || container.rankOwner!==studyOwner()) return;
     if(initial && remote){
