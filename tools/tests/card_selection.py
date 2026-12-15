@@ -84,13 +84,59 @@ def verify(page, url, chromium):
     page.get_by_role("button", name="I семестр", exact=True).click()
     page.locator("[data-mode=semQuiz]").click()
     quiz = page.locator(".card-choice")
+    # Start another swipe while the new question is still sliding into view.
+    offsets = quiz.evaluate("""async first => {
+      const frame = () => new Promise(requestAnimationFrame);
+      function send(card, type, x) {
+        card.dispatchEvent(new PointerEvent(type, {bubbles:true, pointerId:31,
+          pointerType:'touch', isPrimary:true, clientX:x, clientY:160}));
+      }
+      send(first,'pointerdown',240);
+      send(first,'pointermove',140);
+      send(first,'pointerup',140);
+      for(let i=0; first.isConnected && i<90; i++) await frame();
+      const card = document.querySelector('.card-choice');
+      send(card,'pointerdown',240);
+      const offsets = [];
+      for(const x of [210,180,140]){
+        send(card,'pointermove',x);
+        await frame();
+        offsets.push(new DOMMatrix(getComputedStyle(card).transform).m41);
+      }
+      send(card,'pointerup',140);
+      return offsets;
+    }""")
+    assert offsets == [-30, -60, -100], offsets
+    page.wait_for_function("cur().pos === 2", timeout=2000)
     swipe = native_touch if chromium else drag
-    swipe(page, quiz.locator(".opt").first, -100)
+    swipe(page, quiz.locator(".drug-name"), 100)
     assert page.evaluate("cur().pos") == 1
     page.wait_for_timeout(250)
-    swipe(page, quiz.locator(".drug-name"), 100)
-    assert page.evaluate("cur().pos") == 0
+    # Both ends of the card follow the finger, including after a pause on an option.
+    option = quiz.locator(".opt").first
+    pointer = dict(pointerType="touch", isPrimary=True, pointerId=32, clientX=230, clientY=180)
+    option.dispatch_event("pointerdown", pointer)
+    page.wait_for_timeout(420)
+    option.dispatch_event("pointermove", {**pointer, "clientX":110})
+    shifts = quiz.evaluate("""card => {
+      const matrix = new DOMMatrix(getComputedStyle(card).transform);
+      return [-300,300].map(y => matrix.transformPoint({x:0,y}).x);
+    }""")
+    assert shifts == [-120, -120], shifts
+    option.dispatch_event("pointercancel", pointer)
+    page.wait_for_timeout(250)
+    assert page.evaluate("cur().pos") == 1
+    assert quiz.evaluate("card => getComputedStyle(card).transform") == "none"
+    swipe(page, option, -90, hold=True)
+    assert page.evaluate("cur().pos") == 2
     expect(quiz.locator(".is-selected")).to_have_count(0)
+    # A short flick may arrive without an intermediate pointermove.
+    option.dispatch_event("pointerdown", pointer)
+    option.dispatch_event("pointerup", {**pointer, "clientX":310})
+    page.wait_for_function("cur().pos === 1", timeout=2000)
+    expect(quiz.locator(".is-selected")).to_have_count(0)
+    option.click()
+    expect(quiz.locator(".is-selected")).to_have_count(1)
     page.evaluate("go('menu')")
     page.get_by_role("button", name="Карточки", exact=True).click()
     page.get_by_role("button", name="Все карточки").click()
@@ -159,28 +205,22 @@ def verify(page, url, chromium):
     for path, expected in [([110,240,170,74], 1), ([-100,-230,-70], 1),
                            ([210,80,-60], 2), ([120,105], 1)]:
         target = caption if page.evaluate("cur().pos") == 1 else card
-        frames = target.evaluate("""async (node, path) => {
+        shifts = target.evaluate("""(node, path) => {
           const start = path[0] > 0 ? 110 : 270;
           const send = (type, x) => node.dispatchEvent(new PointerEvent(type, {
             bubbles:true, pointerId:41, pointerType:'touch', isPrimary:true,
             clientX:start+x, clientY:350
           }));
           send('pointerdown', 0);
-          const card = node.closest('[data-swipe]');
-          const frames = [];
-          for(const x of path){
+          const origin = node.getBoundingClientRect().x;
+          const shifts = path.map(x => {
             send('pointermove', x);
-            await new Promise(requestAnimationFrame);
-            const style = getComputedStyle(card);
-            const m = new DOMMatrix(style.transform);
-            frames.push([m.m41, Math.atan2(m.b,m.a)*180/Math.PI, Number(style.opacity)]);
-          }
+            return Math.round(node.getBoundingClientRect().x - origin);
+          });
           send('pointerup', path[path.length-1]);
-          return frames;
+          return shifts;
         }""", path)
-        for x, (shift, tilt, opacity) in zip(path, frames, strict=True):
-            assert shift == x and abs(tilt - x/28) < 0.01, frames
-            assert opacity == 1, frames
+        assert shifts == path, shifts
         page.wait_for_timeout(450)
         assert page.evaluate("cur().pos") == expected, path
     expect(caption).to_be_visible()
