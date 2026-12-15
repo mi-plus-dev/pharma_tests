@@ -7,6 +7,7 @@ const STUDY_METRICS = {
 };
 const PROFILE_METRICS=['recipes','streak','mistakes'];
 const RANK_METRICS=['recipes','streak','tests'];
+const MEMBER_METRICS=[...RANK_METRICS,'mistakes'];
 const studyPrefix='pharma_answers_v1:';
 function studyRunId(){
   if(crypto.randomUUID) return crypto.randomUUID();
@@ -107,7 +108,7 @@ function hasRemoteAnswerStreak(){
   return studyStreakCapability;
 }
 function statsGrid(stats,keys=PROFILE_METRICS){
-  return keys.map(key=>`<div><dt>${STUDY_METRICS[key].label}</dt><dd>${metricNumber(stats[key] || 0)}</dd></div>`).join('');
+  return keys.map(key=>`<div><dt>${STUDY_METRICS[key].label}</dt><dd>${stats[key]===null ? '—' : metricNumber(stats[key] || 0)}</dd></div>`).join('');
 }
 function studyPanel(){
   const owner=studyOwner(), remote=profileAuth.remote && owner;
@@ -158,6 +159,7 @@ function localLeaders(metric){
 let rankingMetric='recipes';
 const rankCacheName='pharma-ranking-v1';
 const rankCacheLimit=10;
+const rankPageSize=20;
 const rankCacheUpdates=new Map();
 function rankCacheKey(metric){
   return new URL('./ranking-cache/'+encodeURIComponent(profileServer.url)+'/'+(metric==='streak'?'answer-streak':metric),location.href).href;
@@ -341,6 +343,26 @@ function rankMember(row,placement,metric,photosById){
     ? `${avatar}${identity}${score}${cached?'':`<span class="rank-link" aria-hidden="true">${action} ›</span>`}<span class="rank-step" aria-label="Место ${placement}">${placement}</span>`
     : `<span class="rank-position">${placement}</span>${avatar}${identity}${score}`}</li>`;
 }
+// Публичный профиль отдаёт три показателя. Число тестов берём из рейтинга
+// по ID участника. Страницы используем повторно в пределах открытой вкладки.
+async function rankTestCount(row,metric,body){
+  if(row.profile) return row.profile.tests;
+  if(metric==='tests') return row.score;
+  const container=document.getElementById('rankingResults');
+  if(!container.testScores || container.testScores.until<=Date.now()){
+    container.testScores={scores:new Map(),offset:0,until:Date.now()+60_000};
+  }
+  const lookup=container.testScores;
+  while(body.isConnected && !lookup.scores.has(row.member_id) && lookup.offset!==null){
+    const offset=lookup.offset;
+    const rows=await profileAuth.studyRpc('study_leaderboard_members',{metric:'tests',start_at:offset});
+    if(!rows) return null;
+    if(!body.isConnected) return;
+    for(const entry of rows) lookup.scores.set(entry.member_id,entry.score);
+    lookup.offset=rows.length>rankPageSize ? offset+rankPageSize : null;
+  }
+  return lookup.scores.get(row.member_id) ?? 0;
+}
 async function openRankProfile(row,metric,readProfile){
   if(!row.profile && !row.member_id){
     const name=publicLabel(row.display_name) || 'Участник';
@@ -352,15 +374,15 @@ async function openRankProfile(row,metric,readProfile){
     <section class="rank-profile-body" aria-live="polite">Загружаем профиль…</section>${CLOSE_BTN}`);
   const body=sheetRoot.querySelector('.rank-profile-body');
   try{
-    const [account,versioned]=await Promise.all([readProfile(),
-      row.profile ? true : hasRemoteAnswerStreak()]);
+    const [account,versioned,tests]=await Promise.all([
+      readProfile(),row.profile ? true : hasRemoteAnswerStreak(),
+      rankTestCount(row,metric,body).catch(()=>null)
+    ]);
     if(!body.isConnected) return;
     if(!account){ body.textContent='Профиль больше не доступен в рейтинге.'; return; }
-    const stats=metric==='tests' ? {...account,tests:row.score} : account;
-    const metrics=metric==='tests' ? RANK_METRICS : PROFILE_METRICS;
-    const visible=metrics.filter(key=>key!=='streak' || versioned);
+    const stats={...account,tests:account.tests ?? tests,streak:versioned ? account.streak : null};
     body.innerHTML=`<div class="profile-identity">${profileAvatar(account)}<div><h3>${esc(account.name)}</h3>
-      ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div>${profileBio(account.bio)}<dl class="profile-stats">${statsGrid(stats,visible)}</dl>`;
+      ${account.nick ? `<p>@${esc(account.nick)}</p>` : ''}</div></div>${profileBio(account.bio)}<dl class="profile-stats">${statsGrid(stats,MEMBER_METRICS)}</dl>`;
   }catch{ if(body.isConnected) body.textContent='Не удалось загрузить профиль. Откройте его ещё раз.'; }
 }
 function insertRankMember(container,row,place,metric,batch,photosById){
@@ -448,7 +470,7 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
         await refreshLegacyRankPhotos(container,metric,previous);
         return;
       }
-    }else rows=localLeaders(metric).slice(offset,offset+21);
+    }else rows=localLeaders(metric).slice(offset,offset+rankPageSize+1);
     if(!container.isConnected) return;
     const page={owner,rows,version,photos:new Map()};
     if(initial && remote) rankPages.set(metric,page);
@@ -503,7 +525,7 @@ function showUnavailableRanking(container){
     ? 'Последние сохранённые места.' : 'Рейтинг пока недоступен.';
 }
 function paintRankPage(container,metric,result,offset,fromServer=false){
-  const {rows,version}=result, page=rows.slice(0,20);
+  const {rows,version}=result, page=rows.slice(0,rankPageSize);
   const initial=offset===0, snapshot=container.rankSnapshot;
   const keepPodium=initial && container.dataset.rankCached && snapshot?.format===2 && version && snapshot.version===version;
   if(initial){
@@ -530,8 +552,8 @@ function paintRankPage(container,metric,result,offset,fromServer=false){
   });
   container.querySelector('[data-rank-status]').textContent=rows.length || offset ? '' : 'Пока нет результатов по этому показателю.';
   const more=container.querySelector('[data-rank-more]');
-  more.hidden=rows.length<=20;
-  more.dataset.offset=String(offset+20);
+  more.hidden=rows.length<=rankPageSize;
+  more.dataset.offset=String(offset+rankPageSize);
   more.textContent='Показать ещё';
   return readers;
 }

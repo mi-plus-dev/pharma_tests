@@ -21,6 +21,15 @@ class ReleaseServer(SimpleHTTPRequestHandler):
         pass
 
 
+def check_member_stats(page, values):
+    expect(page.locator(".rank-profile-body dt")).to_have_text([
+        "Верно написано рецептов", "Лучшая серия без ошибок",
+        "Верно решено тестов", "Ошибочные ответы",
+    ])
+    expect(page.locator(".rank-profile-body dd")).to_have_text(values)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def local_ranking(browser, url):
     page = browser.new_page(service_workers="block", viewport={"width": 320, "height": 700})
     page.route("**/profile-config.js", lambda route: route.fulfill(content_type="text/javascript",
@@ -41,6 +50,14 @@ def local_ranking(browser, url):
     expect(page.locator(".rank-score")).to_have_text(["2 теста", "1 тест"])
     page.locator('[data-rank-metric="streak"]').click()
     expect(page.locator(".place-1 .rank-score")).to_have_text("3 ответа")
+    for metric in ("recipes", "streak", "tests"):
+        page.locator(f'[data-rank-metric="{metric}"]').click()
+        page.get_by_role("button", name="Открыть профиль: Аня", exact=False).click()
+        check_member_stats(page, ["1", "3", "2", "2"])
+        page.keyboard.press("Escape")
+    page.locator('[data-rank-metric="recipes"]').click()
+    page.get_by_role("button", name="Открыть профиль: Ева", exact=False).click()
+    check_member_stats(page, ["1", "1", "0", "1"])
     page.close()
 
 
@@ -77,7 +94,7 @@ def ranking(browser, url, legacy):
                 return route.fulfill(status=404, json={"code": "PGRST202"})
             rows = [{"member_id": i, "avatar": photo if i == "0" else ""} for i in args["members"]]
         elif name == "study_member_profile":
-            rows = [{"name": "Участник", "avatar": photo if args["member"] == "0" else "", "bio": "Обо мне в тесте"}]
+            rows = [{"name": "Участник", "recipes": 10, "streak": 2, "mistakes": 154, "avatar": photo if args["member"] == "0" else "", "bio": "Обо мне в тесте"}]
         else:
             raise AssertionError(name)
         route.fulfill(json=rows)
@@ -125,7 +142,7 @@ def ranking(browser, url, legacy):
     opener.focus()
     opener.press("Enter")
     expect(page.get_by_role("dialog")).to_contain_text("Обо мне в тесте")
-    expect(page.locator(".rank-profile-body dd").last).to_have_text("10")
+    check_member_stats(page, ["10", "2", "10", "154"])
     page.keyboard.press("Escape")
     expect(opener).to_be_focused()
     if not legacy:
@@ -137,6 +154,30 @@ def ranking(browser, url, legacy):
         size = 2
         page.get_by_role("button", name="Серия", exact=True).click()
         page.wait_for_function("!document.getElementById('rankingResults').rankPending")
+    # Same member, same four values from the other two tabs.
+    for metric, count in (("recipes", 10), ("streak", 2 if not legacy else 1)):
+        size = count
+        page.locator(f'[data-rank-metric="{metric}"]').click()
+        expect(page.locator(".rank-name")).to_have_count(count)
+        page.wait_for_function("!document.getElementById('rankingResults').rankPending")
+        opener.click()
+        check_member_stats(page, ["10", "2", "10", "154"])
+        page.keyboard.press("Escape")
+    # A member outside the first page must not be mistaken for a zero score.
+    offsets = page.evaluate("""async () => {
+      const rpc=profileAuth.studyRpc, offsets=[], body=document.getElementById('rankingResults');
+      delete body.testScores;
+      profileAuth.studyRpc=async (name, {metric,start_at})=>{
+        if(name!=='study_leaderboard_members' || metric!=='tests') throw Error(name);
+        offsets.push(start_at);
+        return Array.from({length:24},(_,i)=>({member_id:String(i),score:24-i})).slice(start_at,start_at+21);
+      };
+      try {
+        const get=id=>rankTestCount({member_id:id},'streak',body);
+        return [await get('23'),await get('42'),await get('1'),offsets];
+      } finally { profileAuth.studyRpc=rpc; delete body.testScores; }
+    }""")
+    assert offsets == [1, 0, 23, [0, 20]]
     # Reconnect with unchanged results: the existing podium and focused member must survive.
     page.evaluate("""() => {
       window.firstPlace=document.querySelector('.place-1 .rank-open');

@@ -54,7 +54,7 @@ def main():
         assert dialog.locator(".profile-bio p").text_content() == bio
         expect(dialog).not_to_contain_text(email)
         expect(dialog.locator(".profile-avatar img")).to_have_attribute("src", avatar)
-        expect(dialog.locator("dd")).to_have_text(["1", "2", "1"])
+        expect(dialog.locator("dd")).to_have_text(["1", "2", "5", "1"])
         fields = public.evaluate("async id => Object.keys((await profileAuth.studyRpc('study_member_profile',{member:id}))[0])", owner)
         assert set(fields) == {"name", "nick", "avatar", "bio", "recipes", "streak", "mistakes"}
         click(public, "Закрыть")
