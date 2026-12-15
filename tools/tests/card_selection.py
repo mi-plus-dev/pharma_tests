@@ -111,6 +111,32 @@ def verify(page, url, chromium):
     swipe = native_touch if chromium else drag
     swipe(page, quiz.locator(".drug-name"), 100)
     assert page.evaluate("cur().pos") == 1
+    page.wait_for_timeout(250)
+    # Both ends of the card follow the finger, including after a pause on an option.
+    option = quiz.locator(".opt").first
+    pointer = dict(pointerType="touch", isPrimary=True, pointerId=32, clientX=230, clientY=180)
+    option.dispatch_event("pointerdown", pointer)
+    page.wait_for_timeout(420)
+    option.dispatch_event("pointermove", {**pointer, "clientX":110})
+    shifts = quiz.evaluate("""card => {
+      const matrix = new DOMMatrix(getComputedStyle(card).transform);
+      return [-300,300].map(y => matrix.transformPoint({x:0,y}).x);
+    }""")
+    assert shifts == [-120, -120], shifts
+    option.dispatch_event("pointercancel", pointer)
+    page.wait_for_timeout(250)
+    assert page.evaluate("cur().pos") == 1
+    assert quiz.evaluate("card => getComputedStyle(card).transform") == "none"
+    swipe(page, option, -90, hold=True)
+    assert page.evaluate("cur().pos") == 2
+    expect(quiz.locator(".is-selected")).to_have_count(0)
+    # A short flick may arrive without an intermediate pointermove.
+    option.dispatch_event("pointerdown", pointer)
+    option.dispatch_event("pointerup", {**pointer, "clientX":310})
+    page.wait_for_function("cur().pos === 1", timeout=2000)
+    expect(quiz.locator(".is-selected")).to_have_count(0)
+    option.click()
+    expect(quiz.locator(".is-selected")).to_have_count(1)
     page.evaluate("go('menu')")
     page.get_by_role("button", name="Карточки", exact=True).click()
     page.get_by_role("button", name="Все карточки").click()
