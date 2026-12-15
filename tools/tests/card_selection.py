@@ -80,6 +80,38 @@ def verify(page, url, chromium):
                body="const profileServer={url:'',publishableKey:''};"))
     page.goto(url)
     page.get_by_role("button", name="Продолжить без профиля").click()
+    page.get_by_role("button", name="Тесты", exact=True).click()
+    page.get_by_role("button", name="I семестр", exact=True).click()
+    page.locator("[data-mode=semQuiz]").click()
+    quiz = page.locator(".card-choice")
+    # Start another swipe while the new question is still sliding into view.
+    offsets = quiz.evaluate("""async first => {
+      const frame = () => new Promise(requestAnimationFrame);
+      function send(card, type, x) {
+        card.dispatchEvent(new PointerEvent(type, {bubbles:true, pointerId:31,
+          pointerType:'touch', isPrimary:true, clientX:x, clientY:160}));
+      }
+      send(first,'pointerdown',240);
+      send(first,'pointermove',140);
+      send(first,'pointerup',140);
+      for(let i=0; first.isConnected && i<90; i++) await frame();
+      const card = document.querySelector('.card-choice');
+      send(card,'pointerdown',240);
+      const offsets = [];
+      for(const x of [210,180,140]){
+        send(card,'pointermove',x);
+        await frame();
+        offsets.push(new DOMMatrix(getComputedStyle(card).transform).m41);
+      }
+      send(card,'pointerup',140);
+      return offsets;
+    }""")
+    assert offsets == [-30, -60, -100], offsets
+    page.wait_for_function("cur().pos === 2", timeout=2000)
+    swipe = native_touch if chromium else drag
+    swipe(page, quiz.locator(".drug-name"), 100)
+    assert page.evaluate("cur().pos") == 1
+    page.evaluate("go('menu')")
     page.get_by_role("button", name="Карточки", exact=True).click()
     page.get_by_role("button", name="Все карточки").click()
     card = page.locator("article[data-swipe]")

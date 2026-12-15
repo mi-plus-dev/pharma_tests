@@ -1005,6 +1005,12 @@ const lastBlock = {study:0, writeBlock:0, groupCards:0};
 const cards = {block:0, pos:0};
 let mode = 'menu';
 let checkedAt = 0;                                     // защита от двойного нажатия «Проверить» → «Далее»
+// Анимация въезда перекрывает transform и opacity, пока не закончится.
+const cardEntries = new WeakMap();
+function stopCardEntry(card){
+  cardEntries.get(card)?.cancel();
+  card.classList.remove('wr-flip-in');
+}
 let enterDir = 0;                                      // направление въезда новой карточки после свайпа
 
 function cur(){
@@ -1356,6 +1362,7 @@ function nextAnimated(){
     return;
   }
   if(!el || matchMedia('(prefers-reduced-motion: reduce)').matches){ next(); return; }
+  stopCardEntry(el);
   el.dataset.leaving = '1';
   el.style.transition = 'transform .2s ease, opacity .2s ease';
   el.style.transform = 'translateX(-120%) rotate(-10deg)';
@@ -1742,7 +1749,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v235';
+const APP_VERSION = 'v236';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -3706,7 +3713,7 @@ function draw(){
   if(enterDir){
     const el = view.querySelector('.card');
     if(el && el.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-      el.animate([{transform:`translateX(${enterDir*48}px)`, opacity:0}, {transform:'none', opacity:1}], {duration:220, easing:'ease-out'});
+      cardEntries.set(el, el.animate([{transform:`translateX(${enterDir*48}px)`, opacity:0}, {transform:'none', opacity:1}], {duration:220, easing:'ease-out'}));
     }
     enterDir = 0;
   }
@@ -4404,6 +4411,7 @@ function swipeConfig(){
       if(Math.abs(mx)>7 && Math.abs(mx)>Math.abs(my)*1.2){
         locked = true;
         try{ el.setPointerCapture(pid); }catch{}
+        stopCardEntry(el);
         el.classList.add('is-dragging');
         el.style.transition = 'none';
       } else return;
