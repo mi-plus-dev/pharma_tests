@@ -12,16 +12,17 @@
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="admin.css">
 <script src="../profile-config.js"></script>
+<script src="../password-manager.js"></script>
 <script type="module" src="admin.js"></script>
 </head>
 <body>
 <header><div class="wrap"><img src="mark.svg" width="40" height="40" alt="">Рецепты <span>Поддержка</span><button hidden id="logout">Выйти</button></div></header>
 <main class="wrap">
-<form id="login" class="panel">
+<form method="post" autocomplete="on" id="login" class="panel">
 <h1>Обратная связь</h1>
 <p>Войдите с почтой и паролем профиля тренажёра. Просматривать обращения может только администратор.</p>
-<label>Почта<input type="email" autocomplete="username" required id="email"></label>
-<label>Пароль<input type="password" autocomplete="current-password" required id="password"></label>
+<label>Почта<input name="email" autocapitalize="none" type="email" autocomplete="username" required id="email"></label>
+<label>Пароль<input name="password" type="password" autocomplete="current-password" required id="password"></label>
 <button class="primary">Войти</button>
 </form>
 <p id="notice" role="status"></p>

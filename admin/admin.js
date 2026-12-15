@@ -198,8 +198,10 @@ $('login').onsubmit=async e=>{
   const button=e.target.querySelector('button');
   button.disabled=true;
   try{
-    const {error}=await auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+    const email=$('email').value.trim(), password=$('password').value;
+    const {error}=await auth.signInWithPassword({email,password});
     if(error) throw error;
+    void offerPasswordSave(email,password);
     $('password').value='';
     await refresh();
   }catch{ $('notice').textContent='Не удалось войти. Проверьте почту, пароль и соединение.'; }

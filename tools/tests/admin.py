@@ -35,11 +35,19 @@ def verify(browser, url):
     page.route("**/profile-config.js",lambda r:r.fulfill(content_type="text/javascript",body="const profileServer={url:location.origin,publishableKey:'example'};"))
     page.route("**/auth/v1/**",handler)
     page.route("**/rest/v1/**",handler)
+    # Simulate a password manager declining to save. Authentication must still work.
+    page.add_init_script("""window.savedIds=[];
+        Object.defineProperty(window,'PasswordCredential',{value:class {constructor({id}){this.id=id}}});
+        Object.defineProperty(navigator,'credentials',{value:{store:async c=>{
+            savedIds.push(c.id); throw new Error('Declined');
+        }}});
+    """)
     page.goto(urljoin(url,'admin/'))
     page.locator('#email').fill(user['email'])
     page.locator('#password').fill('mock')
     page.locator('#login button').click()
     expect(page.locator("#sql")).to_have_value(re.compile(uid))
+    assert page.evaluate("savedIds")==[user["email"]]
     enabled=True
     page.locator('#retry').click()
     expect(page.locator('.ticket')).to_have_count(3)
@@ -69,6 +77,26 @@ def verify(browser, url):
     page.once('dialog',lambda dialog:dialog.accept())
     page.locator('[data-action=delete]').click()
     expect(page.locator('.ticket')).to_have_count(0)
+    page.route("**/profile-config.js",lambda r:r.fulfill(content_type="text/javascript",body="const profileServer={url:'',publishableKey:''};"))
+    page.goto(url)
+    expect(page.locator("#profile-password")).to_have_attribute("autocomplete","new-password")
+    page.locator('[name=name]').fill('Тест')
+    page.locator('#profile-email').fill(user['email'])
+    page.locator('#profile-password').fill('mock-pass')
+    page.locator('.profile-form [type=submit]').click()
+    expect(page.locator('[data-profile-action=logout]')).to_be_visible()
+    assert page.evaluate("savedIds")==[user["email"]]
+    page.evaluate("store.del(profileAuth.sessionKey);go('profile')")
+    expect(page.locator("#profile-password")).to_have_attribute("autocomplete","current-password")
+    page.locator('#profile-email').fill(user['email'])
+    page.locator('#profile-password').fill('wrong-password')
+    page.locator('.profile-form [type=submit]').click()
+    expect(page.locator('.profile-error')).to_be_visible()
+    assert page.evaluate("savedIds")==[user["email"]]
+    page.locator('#profile-password').fill('mock-pass')
+    page.locator('.profile-form [type=submit]').click()
+    expect(page.locator('[data-profile-action=logout]')).to_be_visible()
+    assert page.evaluate("savedIds")==[user["email"]]*2
     page.close()
 
 

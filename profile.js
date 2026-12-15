@@ -57,12 +57,12 @@ function viewProfile(){
       : '<p role="status">Загружаем профиль…</p>'}</section>${profileAuth.status==='error' && mode==='profile' ? studyPanel() + (studyOwner() ? '<button class="profile-link" type="button" data-profile-action="logout">Выйти из профиля</button>' : '') : ''}${tourAction}`;
   }
   const form = (title, intro, fields, submit, extra='') => `<header class="page-head"><h1>${title}</h1>${intro ? `<p>${intro}</p>` : ''}</header>
-    ${themePicker}<form class="profile-form" data-profile-form="${route}"${remote && route==='profileEdit' ? ` data-owner="${esc(account.id)}"` : ''} method="post">
+    ${themePicker}<form autocomplete="on" class="profile-form" data-profile-form="${route}"${remote && route==='profileEdit' ? ` data-owner="${esc(account.id)}"` : ''} method="post">
       ${fields}<p role="alert" class="profile-error" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">${submit}</button>${extra}</form>`;
-  const email = profileField('Почта для входа','email','type="email" autocomplete="username" autocapitalize="none" maxlength="254" required');
+  const email = profileField('Почта для входа','email','id="profile-email" type="email" autocomplete="username" autocapitalize="none" maxlength="254" required');
   const password = (fresh) => profileField(fresh?'Пароль (от 8 символов)':'Пароль','password',
-    `type="password" autocomplete="${fresh?'new-password':'current-password'}" maxlength="256" ${fresh?'minlength="8"':''} required`);
+    `id="profile-password" type="password" autocomplete="${fresh?'new-password':'current-password'}" maxlength="256" ${fresh?'minlength="8"':''} required`);
   const nick = (value='') => profileField('Ник (необязательно)','nick','autocomplete="nickname" maxlength="40"',value);
   const name = (value='') => profileField('Имя','name','autocomplete="name" maxlength="60" required',value);
   const bioField = () => remote && !hasOwn(account,'bio') ? '' :
@@ -175,6 +175,9 @@ document.addEventListener('submit', async event => {
         else if(file) values.avatar=await prepareProfilePhoto(file);
         await profileAuth.update(account,values); break;
       }
+    }
+    if(['profile','profileRegister'].includes(form.dataset.profileForm)){
+      void offerPasswordSave(value('email'),password);
     }
     if(form.isConnected) go('profile');
   }catch(e){
