@@ -114,18 +114,27 @@ svg{display:block;flex:none}
 /* ======================== Каркас ======================== */
 .app{max-width:480px;margin:0 auto;padding:0 16px calc(28px + var(--safe-b))}
 
-/* Верхняя панель на всех экранах: назад · название и позиция · звук; ниже — прогресс и счёт */
+/* Верхняя панель на всех экранах: назад · название и позиция · обратная связь; ниже — прогресс и счёт */
 .topbar{position:sticky;top:0;z-index:20;margin:0 -16px;padding:calc(8px + var(--safe-t)) 16px 10px;background:var(--topbar);border-bottom:2px solid var(--edge)}
 .topbar-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:38px}
-.topbar.is-empty{padding-top:var(--safe-t);padding-bottom:0;background:transparent;border-bottom:0}
-.topbar.is-empty .topbar-row{display:none}
+.topbar.is-empty{position:relative;padding-top:var(--safe-t);padding-bottom:0;background:transparent;border-bottom:0}
+.topbar.is-empty .topbar-row{position:absolute;top:calc(10px + var(--safe-t));right:8px}
+.topbar.is-empty:has(+ #view .rx-head) .topbar-row{top:calc(41px + var(--safe-t))}
+.topbar.is-empty + #view{display:flow-root}
+.topbar.is-empty + #view h1{padding-right:44px}
+.btn-back{min-width:0;max-width:100%}
+#backLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn-back{grid-column:1;justify-self:start;display:inline-flex;align-items:center;gap:2px;height:36px;padding:0 14px 0 8px;border:2px solid var(--edge);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;box-shadow:var(--shadow-sm);transition:transform .15s,box-shadow .15s}
 .btn-back:active{transform:translate(2px,2px);box-shadow:none}
 .btn-back svg{width:18px;height:18px}
 .topbar-title{grid-column:2;display:flex;align-items:baseline;justify-content:center;min-width:0;font-family:var(--display);font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--green);text-align:center}
 .topbar-title span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topbar-title b{flex:none;margin-left:6px;color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.top-actions{grid-column:3;width:34px;justify-self:end;display:flex;align-items:center;gap:8px}
+.feedback-button{grid-column:3;justify-self:end;display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--ink)}
+#fbMsg a{color:var(--accent)}
+.feedback-button svg{width:24px;height:24px}
+.feedback-button:active{opacity:.65}
+@media (hover:hover){.feedback-button:hover{color:var(--accent)}}
 .topbar-sub{display:flex;align-items:center;gap:12px;margin-top:10px}
 .progress{flex:1;height:12px;border:2px solid var(--edge);border-radius:999px;background:var(--paper-2);overflow:hidden}
 .progress i{display:block;width:0;height:100%;border-radius:inherit;background:var(--progress);transition:width .4s cubic-bezier(.4,0,.2,1)}
@@ -452,8 +461,19 @@ body{overscroll-behavior-y:none;-webkit-touch-callout:none}
 /* ===== Экраны тестов: без верхней плашки; «Меню» сбоку от шкалы, номер вопроса — на карточке ===== */
 .topbar.is-session{position:static;display:flex;align-items:center;gap:10px;margin:0 -16px;padding:calc(8px + var(--safe-t)) 16px 8px;background:transparent;border-bottom:0}
 .topbar.is-session .topbar-row{display:contents}
-.topbar.is-session .topbar-title,.topbar.is-session .top-actions{display:none}
-.topbar.is-session .topbar-sub{flex:1;min-width:0;margin:0}
+.topbar.is-session .topbar-title{display:none}
+.topbar.is-session .feedback-button{order:1;margin:0 -8px}
+.topbar.is-session .progress{min-width:28px}
+.topbar.is-session .topbar-sub{flex:1 0 auto;margin:0;gap:8px}
+@media (max-width:380px){
+  .topbar.is-session .btn-back{padding:0 10px 0 5px}
+  .topbar.is-session .score{gap:5px}
+  .topbar.is-session .topbar-sub{gap:5px}
+}
+@media (max-width:359px){
+  .topbar.is-session .score,.topbar.is-session .topbar-count{font-size:11px}
+  .topbar.is-session .score svg{width:14px;height:14px}
+}
 @media (max-width:380px){.topbar.is-session{margin:0 -12px;padding-left:12px;padding-right:12px}}
 .drug{position:relative}
 .drug.wr-nolatin{padding-bottom:22px;margin-bottom:16px}

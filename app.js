@@ -1449,7 +1449,7 @@ let topName = '';
 // t: {back, title, count, score, progress} — чего нет, то скрыто
 function setTop(t){
   document.querySelector('.topbar').classList.toggle('is-session', !!t.compact);
-  document.querySelector('.topbar').classList.toggle('is-empty', !t.back && !t.title && !t.count && t.progress==null);   // пустая шапка (главный экран) не рисуется
+  document.querySelector('.topbar').classList.toggle('is-empty', !t.back && !t.title && !t.count && t.progress==null);
   $id('backBtn').hidden = !t.back;
   if(t.back) $id('backLabel').textContent = t.back;
   topName = t.title || '';   // верхний заголовок не рисуем (он дублировал заголовок страницы); название нужно только для экранных дикторов и вкладки
@@ -1732,8 +1732,35 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
+const APP_VERSION = 'v226';
 const FEEDBACK_EMAIL = 'mi.plus.dev@gmail.com';   // на этот адрес приходят «Предложения по улучшению» (запасной вариант через mailto)
 const FEEDBACK_FORM_ID = '25b7c80b0e6428598e3e16eeedf8994a';   // случайная строка FormSubmit вместо открытого адреса в запросе
+// У папок и собственных карточек заголовок может содержать личные данные.
+function feedbackSection(){
+  switch(mode){
+    case 'menu': return 'Главная';
+    case 'ranking': return 'Рейтинг — ' + STUDY_METRICS[rankingMetric].tab;
+    case 'refDrug': return 'Справочник — карточка препарата';
+    case 'myGroup': return 'Мои папки';
+    case 'grpQuiz': return 'Мои папки — тест';
+    case 'grpWrite': return 'Мои папки — Впиши сам';
+    case 'favQuiz': return 'Избранное — тест';
+    case 'favWrite': return 'Избранное — Впиши сам';
+    case 'groupCards': return cardsBack==='myGroup' ? 'Мои папки — карточки' :
+      cardsBack==='favorites' ? 'Избранное — карточки' : 'Карточки';
+    default: return view.querySelector('h1')?.textContent.trim() || screenName(cur());
+  }
+}
+function feedbackBrowser(ua){
+  const names = {YaBrowser:'Яндекс Браузер',Edg:'Edge',EdgA:'Edge',EdgiOS:'Edge',OPR:'Opera',
+    SamsungBrowser:'Samsung Internet',FxiOS:'Firefox',CriOS:'Chrome',Version:'Safari'};
+  const match = ua.match(/(YaBrowser|EdgA|EdgiOS|Edg|OPR|SamsungBrowser|FxiOS|CriOS|Firefox)\/([\d.]+)/)
+    || ua.match(/(Chrome|Chromium|Version)\/([\d.]+)/);
+  if(!match) return 'Не определён';
+  const platform = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : ua.match(/Android|Windows|Mac OS|Linux/)?.[0];
+  return (names[match[1]] || match[1]) + ' ' + match[2] + (platform ? ' · ' + platform : '');
+}
+const FEEDBACK_BROWSER = feedbackBrowser(navigator.userAgent);
 const SITE_URL = '';         // адрес сайта → кнопка «Официальный сайт»
 function footerHtml(){
   const link = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
@@ -3880,33 +3907,43 @@ const ACTIONS = {
   },
   myrxImportOpen: () => { myrxLastText = ''; openSheet(myrxImpHtml1()); },
   feedback: () => {
+    const section = feedbackSection();
     openSheet(`<h2 class="sheet-title" id="sheetTitle">Предложения по улучшению</h2>
       <p class="sheet-text">Что неудобно, чего не хватает, где ошибка? Напишите своими словами.</p>
-      <textarea class="input my-ta is-short" id="fbText" rows="5" maxlength="2000" placeholder="Например: хочу сортировку рецептов по названию" aria-label="Ваше предложение" style="font-family:inherit"></textarea>
+      <textarea class="input my-ta is-short" id="fbText" rows="5" maxlength="2000" placeholder="Например: хочу сортировку рецептов по названию" aria-label="Ваше предложение" aria-describedby="fbContext" style="font-family:inherit"></textarea>
+      <p class="my-meta" id="fbContext">К сообщению приложим данные<br>${esc(section)} · ${APP_VERSION} · ${esc(FEEDBACK_BROWSER)}</p>
       <p class="my-meta" id="fbMsg" role="status" hidden></p>
       <div class="actions actions-even">
         <button class="btn btn-secondary" type="button" data-act="close">Отмена</button>
-        <button class="btn btn-primary" type="button" data-act="feedbackSend">Отправить</button>
+        <button class="btn btn-primary" type="button" data-act="feedbackSend" data-section="${esc(section)}">Отправить</button>
       </div>`);
   },
   feedbackSend: async el => {
     const ta = $id('fbText'), msg = $id('fbMsg'); if(!ta || !msg || el.disabled) return;
     const text = ta.value.trim(), say = t => { msg.textContent = t; msg.hidden = false; };
     if(!text){ say('Напишите пару слов, и можно отправлять.'); ta.focus(); return; }
-    const subj = 'Предложения по улучшению: Рецепты';
+    const subj = 'Обратная связь: Рецепты';
+    const details = {'Раздел':el.dataset.section, 'Версия приложения':APP_VERSION, 'Браузер':FEEDBACK_BROWSER};
     el.disabled = true; el.textContent = 'Отправляем…'; msg.hidden = true;
     try{   // отправка на почту через FormSubmit (своего сервера у приложения нет)
       const res = await fetch('https://formsubmit.co/ajax/' + FEEDBACK_FORM_ID, {
         method:'POST', headers:{'Content-Type':'application/json', 'Accept':'application/json'},
-        body: JSON.stringify({message:text, _subject:subj, _captcha:'false', _template:'table', _honey:'', устройство:navigator.userAgent.slice(0, 140)})
+        body: JSON.stringify({message:text, _subject:subj, _captcha:'false', _template:'table', _honey:'', ...details})
       });
       const j = await res.json().catch(() => ({}));
-      if(!res.ok || String(j.success)==='false') throw new Error('send');
-      myrxSheet(`<h2 class="sheet-title" id="sheetTitle">Спасибо!</h2><p class="sheet-text">Предложение отправлено. Мы обязательно его прочитаем.</p>${CLOSE_BTN}`);
+      if(!res.ok || String(j.success)!=='true') throw new Error('send');
+      if(!el.isConnected) return;
+      myrxSheet(`<h2 class="sheet-title" id="sheetTitle">Спасибо!</h2><p class="sheet-text">Сообщение отправлено. Мы обязательно его прочитаем.</p>${CLOSE_BTN}`);
     }catch(_){   // нет сети или сервис не ответил: письмо откроется в почтовом приложении, текст не потеряется
+      if(!el.isConnected) return;
       el.disabled = false; el.textContent = 'Отправить';
-      say('Не удалось отправить напрямую. Открываю почту: останется нажать «Отправить» в письме.');
-      location.href = 'mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(text);
+      say('Не удалось отправить напрямую. Отправьте письмо в почтовом приложении. ');
+      const body = [text, '', ...Object.entries(details).map(([key,value]) => key + ': ' + value)].join('\n');
+      const link = document.createElement('a');
+      link.textContent = 'Открыть почту';
+      link.href = 'mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
+      msg.append(link);
+      link.click();
     }
   },
   myrxExportOpen: () => myrxOpenSend(),
