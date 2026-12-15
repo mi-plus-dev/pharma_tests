@@ -45,3 +45,5 @@ select{width:36%}
 #empty{padding:42px 12px;border:1px dashed var(--line);border-radius:16px}
 @media(max-width:560px){.wrap{padding-inline:14px}.filters{display:grid;gap:8px}select{width:100%}nav{display:grid;grid-template-columns:1fr 1fr}.panel,dialog{padding:20px}.ticket{padding:14px}header span{display:none}.row button{padding-inline:10px}}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--green:#439cd7;--ink:#eef3ff;--paper:#10131c;--card:#1b212e;--soft:#213347;--muted:#a9b5c7;--line:#394252;--error:#ffa398}.primary,nav [aria-pressed=true]{background:#246fa8}}
+dialog label small,#noteState,#replyState{display:block;margin:4px 0 8px}
+dialog textarea{min-height:84px}

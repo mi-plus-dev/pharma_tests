@@ -1,5 +1,6 @@
 """Exercise the feedback inbox without connecting to a real account."""
 import argparse
+import re
 from urllib.parse import urljoin
 from playwright.sync_api import expect, sync_playwright
 
@@ -38,7 +39,7 @@ def verify(browser, url):
     page.locator('#email').fill(user['email'])
     page.locator('#password').fill('mock')
     page.locator('#login button').click()
-    page.wait_for_function("document.querySelector('#sql').value.includes('"+uid+"')")
+    expect(page.locator("#sql")).to_have_value(re.compile(uid))
     enabled=True
     page.locator('#retry').click()
     expect(page.locator('.ticket')).to_have_count(3)
@@ -46,10 +47,21 @@ def verify(browser, url):
     page.locator('#search').fill('Алина')
     expect(page.locator('.ticket')).to_have_count(1)
     page.locator('.ticket').click()
+    page.locator('#note').fill('Личный черновик')
+    page.locator('#reply').fill('Не отправлено')
+    page.reload()
+    expect(page.locator('#detail')).to_be_visible()
+    expect(page.locator('#note')).to_have_value('Личный черновик')
+    expect(page.locator('#reply')).to_have_value('Не отправлено')
+    assert not rows[0]['note'] and not rows[0]['reply']
     for field in ('note','reply'):
         page.locator('#'+field).fill('Проверено')
         page.locator('[data-action='+field+']').click()
-        expect(page.locator('[data-action='+field+']')).to_be_enabled()
+        expect(page.locator('#'+field+'State')).to_contain_text('сохранена' if field=='note' else 'отправлен')
+        page.reload()
+        expect(page.locator('#'+field)).to_have_value('Проверено')
+        if field=='note':
+            expect(page.locator('#reply')).to_have_value('Не отправлено')
         assert rows[0][field]=='Проверено'
     page.locator('[data-action=archive]').click()
     page.locator('[data-tab=archive]').click()

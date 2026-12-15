@@ -18,7 +18,38 @@ async function rpc(name,args={}){
   if(!res.ok) throw Error('Не удалось выполнить запрос. Проверьте соединение и права доступа.');
   return res.json();
 }
+let draftPrefix='';
+const draftKey=(id,field)=>draftPrefix+id+':'+field;
+function clearDrafts(){
+  if(draftPrefix){
+    for(const key of Object.keys(sessionStorage)){
+      if(key.startsWith(draftPrefix)) sessionStorage.removeItem(key);
+    }
+  }
+  draftPrefix='';
+}
+function updateDraft(field){
+  const key=draftKey(selected.id,field), value=$(field).value;
+  const dirty=value!==selected[field];
+  const status=$(field+'State');
+  try{
+    if(dirty) sessionStorage.setItem(key,value);
+    else sessionStorage.removeItem(key);
+    status.textContent=dirty ? 'Черновик сохранён в этой вкладке' :
+      !value ? '' : field==='reply' ? 'Ответ уже отправлен' : 'Заметка сохранена';
+  }catch{
+    status.textContent='Не удалось сохранить черновик. Скопируйте текст перед обновлением.';
+  }
+  document.querySelector('[data-action="'+field+'"]').disabled=!dirty || (field==='reply' && !value.trim());
+}
+for(const field of ['note','reply']){
+  $(field).oninput=()=>{
+    $('result').textContent='';
+    updateDraft(field);
+  };
+}
 function reset(){
+  clearDrafts();
   generation++; rows=[]; selected=null; active='all';
   $('detail').close();
   $('login').hidden=false;
@@ -58,6 +89,10 @@ async function refresh(){
        window.Notification?.permission==='granted'){
       try{new Notification('Рецепты',{body:'Новое обращение',tag:'pharma-feedback'});}catch{}
     }
+    const prefix='feedback-draft:'+session.user.id+':';
+    const firstLoad=prefix!==draftPrefix;
+    if(firstLoad) clearDrafts();
+    draftPrefix=prefix;
     rows=fresh; polling=true;
     $('setup').hidden=true;
     $('inbox').hidden=false;
@@ -67,6 +102,11 @@ async function refresh(){
     section.value=old;
     if(section.selectedIndex<0) section.selectedIndex=0;
     draw();
+    const last=sessionStorage.getItem(draftPrefix+'open');
+    if(firstLoad && last && !$('detail').open){
+      const item=rows.find(r=>r.id===last);
+      if(item) openTicket(item);
+    }
   }catch(e){
     if(stamp!==generation) return;
     $('notice').textContent=e.message;
@@ -91,18 +131,28 @@ function draw(){
 $('tabs').onclick=e=>{if(e.target.dataset.tab){active=e.target.dataset.tab;draw();}};
 $('search').oninput=$('section').onchange=draw;
 $('list').onclick=e=>{
-  selected=rows.find(r=>r.id===e.target.closest('[data-id]')?.dataset.id);
-  if(!selected) return;
+  const item=rows.find(r=>r.id===e.target.closest('[data-id]')?.dataset.id);
+  if(item) openTicket(item);
+};
+$('detail').onclose=()=>{
+  if(draftPrefix) sessionStorage.removeItem(draftPrefix+'open');
+};
+function openTicket(item){
+  selected=item;
   $('author').textContent=selected.author;
   $('message').textContent=selected.message;
   $('meta').textContent=date.format(new Date(selected.created_at))+' · '+meta(selected);
-  $('note').value=selected.note;
+
   $('answer').hidden=!selected.can_reply;
-  $('reply').value=selected.reply;
+  for(const field of ['note','reply']){
+    $(field).value=sessionStorage.getItem(draftKey(item.id,field)) ?? item[field];
+    updateDraft(field);
+  }
+  try{ sessionStorage.setItem(draftPrefix+'open',item.id); }catch{}
   $('result').textContent='';
   actions();
   $('detail').showModal();
-};
+}
 function actions(){
   $('actions').innerHTML=selected.status==='archive'?'<button data-action="read">Вернуть из архива</button>':
     (selected.status==='new'?'<button data-action="read">Прочитано</button>':'<button data-action="new">Не прочитано</button>')+
@@ -114,18 +164,33 @@ $('detail').onclick=async e=>{
   if(action==='delete'&&!confirm('Удалить обращение вместе с заметкой и ответом?')) return;
   const content=['note','reply'].includes(action)?$(action).value.trim():'';
   if(action==='reply'&&!content){ $('result').textContent='Напишите ответ.';return; }
+  const editing=['note','reply'].includes(action);
+  if(editing) $(action).readOnly=true;
   e.target.disabled=true;
   try{
     if(!await rpc('manage_feedback',{ticket:item.id,action,content})) throw Error('Нет доступа или обращение удалено.');
-    if(item!==selected) return;
-    if(['note','reply'].includes(action)){
+    if(action==='delete' || editing){
+      for(const field of action==='delete'?['note','reply']:[action]){
+        sessionStorage.removeItem(draftKey(item.id,field));
+      }
+    }
+    if(item!==selected){ await refresh(); return; }
+    if(editing){
+      item[action]=content;
+      $(action).value=content;
+      updateDraft(action);
       if(action==='reply'&&item.status==='new')item.status='read';
       $('result').textContent=action==='note'?'Заметка сохранена':'Ответ доступен в приложении отправителя';
       actions();
     }else $('detail').close();
     await refresh();
   }catch(err){ $('result').textContent=err.message; }
-  finally{e.target.disabled=false;}
+  finally{
+    if(editing){
+      $(action).readOnly=false;
+      if(selected) updateDraft(action);
+    }else e.target.disabled=false;
+  }
 };
 $('close').onclick=()=>$('detail').close();
 $('login').onsubmit=async e=>{
