@@ -1742,7 +1742,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v240';
+const APP_VERSION = 'v241';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -3943,7 +3943,7 @@ const ACTIONS = {
     openSheet(`<h2 class="sheet-title" id="sheetTitle">Предложения по улучшению</h2>
       <p class="sheet-text">Что неудобно, чего не хватает, где ошибка? Напишите своими словами.</p>
       <textarea class="input my-ta is-short" id="fbText" rows="5" maxlength="2000" placeholder="Например: хочу сортировку рецептов по названию" aria-label="Ваше предложение" aria-describedby="fbContext" style="font-family:inherit"></textarea>
-      <p class="my-meta" id="fbContext">${profileAuth.remote && studyOwner() ? 'Отправим с именем профиля. Ответ появится в этом окне.' : 'Отправим анонимно, без возможности ответа.'}</p>
+      <p class="my-meta" id="fbContext">${profileAuth.remote && studyOwner() ? 'Ответ появится в этом окне.' : 'Отправим анонимно, без возможности ответа.'}</p>
       <p class="my-meta" id="fbMsg" role="status" hidden></p>
       <div class="actions actions-even">
         <button class="btn btn-secondary" type="button" data-act="close">Отмена</button>
