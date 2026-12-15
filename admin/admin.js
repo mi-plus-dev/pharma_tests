@@ -1,16 +1,40 @@
 import {GoTrueClient} from '../vendor/auth.js';
 const $=id=>document.getElementById(id);
 const {url,publishableKey}=profileServer;
-const auth=new GoTrueClient({url:url+'/auth/v1',headers:{apikey:publishableKey},
-  storageKey:'pharma-admin-v1',storage:sessionStorage,detectSessionInUrl:false,autoRefreshToken:true});
+const mainKey='pharma_cloud_v1:'+url;
+const optOut='pharma-admin-manual:'+url;
+const options={url:url+'/auth/v1',headers:{apikey:publishableKey},
+  detectSessionInUrl:false,autoRefreshToken:true,persistSession:true};
+const auth=new GoTrueClient({...options,storageKey:'pharma-admin-v1',storage:sessionStorage});
+let shared=null, usingMain=false;
+function mainOwner(){
+  try{
+    if(localStorage.getItem(optOut)) return null;
+    return JSON.parse(localStorage.getItem(mainKey))?.user?.id || null;
+  }catch{ return null; }
+}
+// Проверяем токен в Auth. Доступ к данным отдельно проверяет каждый RPC по auth.uid().
+async function verifiedSession(){
+  const client=usingMain ? shared : auth;
+  const {data:{session}}=await client.getSession();
+  if(!session) return null;
+  const {data:{user},error}=await client.getUser(session.access_token);
+  if(error || !user?.id || user.id!==session.user?.id || (client===shared && user.id!==mainOwner())) return null;
+  return {user,access_token:session.access_token};
+}
 let rows=[], active='all', selected, generation=0, polling=false;
 const labels={all:'Все',new:'Новые',read:'Прочитанные',archive:'Архив'};
 const date=new Intl.DateTimeFormat('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const meta=r=>[r.section,r.version,r.browser].join(' · ');
-async function rpc(name,args={}){
-  const {data:{session}}=await auth.getSession();
-  if(!session) throw Error('Войдите снова.');
+async function rpc(name,args,session){
+  if(!session){
+    session=await verifiedSession();
+    if(!session || draftPrefix!=='feedback-draft:'+session.user.id+':'){
+      reset();
+      throw Error('Войдите снова.');
+    }
+  }
   const res=await fetch(url+'/rest/v1/rpc/'+name,{method:'POST',cache:'no-store',
     headers:{apikey:publishableKey,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
     body:JSON.stringify(args)});
@@ -77,13 +101,19 @@ async function refresh(){
   const stamp=++generation;
   $('notice').textContent='';
   try{
-    const {data:{session}}=await auth.getSession();
+    const session=await verifiedSession();
     if(stamp!==generation) return;
-    if(!session){ reset(); return; }
+    if(!session){ usingMain=false; reset(); return; }
     $('login').hidden=true;
     $('logout').hidden=false;
-    const fresh=await rpc('feedback_inbox');
+    const fresh=await rpc('feedback_inbox',{},session);
     if(stamp!==generation) return;
+    if(usingMain && (!Array.isArray(fresh) || mainOwner()!==session.user.id)){
+      usingMain=false;
+      reset();
+      $('notice').textContent='Для входа нужен профиль администратора.';
+      return;
+    }
     if(!fresh){ reset(); $('login').hidden=true; $('logout').hidden=false; await configure(session.user); return; }
     if(polling && fresh.some(m=>m.status==='new' && !rows.some(r=>r.id===m.id)) &&
        window.Notification?.permission==='granted'){
@@ -109,6 +139,7 @@ async function refresh(){
     }
   }catch(e){
     if(stamp!==generation) return;
+    if(usingMain){usingMain=false; reset();}
     $('notice').textContent=e.message;
     if($('inbox').hidden && $('setup').hidden) $('login').hidden=false;
   }
@@ -198,16 +229,37 @@ $('login').onsubmit=async e=>{
   const button=e.target.querySelector('button');
   button.disabled=true;
   try{
+    usingMain=false;
     const email=$('email').value.trim(), password=$('password').value;
     const {error}=await auth.signInWithPassword({email,password});
     if(error) throw error;
+    try{localStorage.removeItem(optOut);}catch{}
     void offerPasswordSave(email,password);
     $('password').value='';
     await refresh();
   }catch{ $('notice').textContent='Не удалось войти. Проверьте почту, пароль и соединение.'; }
   finally{button.disabled=false;}
 };
-$('logout').onclick=async()=>{reset();polling=false;await auth.signOut({scope:'local'});sessionStorage.removeItem('pharma-admin-v1');location.reload();};
+$('logout').onclick=async()=>{
+  // Явный выход выключает автоматический вход до следующего ручного входа.
+  try{localStorage.setItem(optOut,'1');}catch{}
+  reset();
+  polling=false;
+  usingMain=false;
+  try{await auth.signOut({scope:'local'});}
+  finally{sessionStorage.removeItem('pharma-admin-v1');location.reload();}
+};
+window.addEventListener('storage',e=>{
+  if(!usingMain || (e.key && e.key!==mainKey && e.key!==optOut)) return;
+  if(!mainOwner() || (draftPrefix && draftPrefix!=='feedback-draft:'+mainOwner()+':')){
+    usingMain=false;
+    reset();
+  }
+});
+document.addEventListener('visibilitychange',()=>{
+  if(usingMain && !document.hidden && !$('inbox').hidden) refresh();
+});
+window.addEventListener('pageshow',e=>{if(e.persisted) location.reload();});
 $('retry').onclick=$('refresh').onclick=refresh;
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('sql').value);$('copy').textContent='Скопировано';}
@@ -220,4 +272,16 @@ if(window.Notification && Notification.permission==='default'){
   $('inbox').append(notify);
 }
 setInterval(()=>{if(!$('inbox').hidden && !$('detail').open) refresh();},60000);
-refresh();
+async function start(){
+  $('login').hidden=true;
+  $('notice').textContent='Проверяем доступ…';
+  try{
+    const {data:{session}}=await auth.getSession();
+    if(!session && mainOwner()){
+      shared=new GoTrueClient({...options,storageKey:mainKey});
+      usingMain=true;
+    }
+    await refresh();
+  }catch{reset();}
+}
+start();

@@ -6,7 +6,8 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def verify(browser, url):
-    page=browser.new_page(viewport={"width":390,"height":820},service_workers="block")
+    context=browser.new_context(viewport={"width":390,"height":820},service_workers="block")
+    page=context.new_page()
     page.set_default_timeout(4500)
     uid="00000000-0000-4000-8000-000000000022"
     user={"id":uid,"email":"owner@example.test"}
@@ -19,6 +20,8 @@ def verify(browser, url):
     enabled=False
     def handler(route):
         path=route.request.url.split('?')[0]
+        if path.endswith("/auth/v1/user"):
+            return route.fulfill(json=user)
         if '/auth/v1/token' in path:
             return route.fulfill(json={"access_token":"fake","refresh_token":"test","expires_in":3600,"token_type":"bearer","user":user})
         if path.endswith("feedback_inbox"):
@@ -97,7 +100,53 @@ def verify(browser, url):
     page.locator('.profile-form [type=submit]').click()
     expect(page.locator('[data-profile-action=logout]')).to_be_visible()
     assert page.evaluate("savedIds")==[user["email"]]*2
-    page.close()
+    # Installed PWA windows keep the trainer's storage, but not the tab's login.
+    def trainer_login():
+        page.evaluate("""user=>localStorage.setItem('pharma_cloud_v1:'+location.origin,JSON.stringify({
+            user,access_token:'shared',refresh_token:'mock',expires_at:Math.floor(Date.now()/1000)+3600
+        }))""", user)
+    trainer_login()
+    def reopen():
+        tab=page.context.new_page()
+        tab.set_default_timeout(4500)
+        tab.route("**/profile-config.js",lambda r:r.fulfill(content_type="text/javascript",body="const profileServer={url:location.origin,publishableKey:'example'};"))
+        tab.route("**/auth/v1/**",handler)
+        tab.route("**/rest/v1/**",handler)
+        tab.goto(urljoin(url,'admin/'))
+        return tab
+
+    tab=reopen()
+    expect(tab.locator('.ticket')).to_have_count(2)
+    tab.close()
+    # Same email with a different server ID must fail even with a permissive mock inbox.
+    user['id']='00000000-0000-4000-8000-000000000033'
+    tab=reopen()
+    expect(tab.locator('#login')).to_be_visible()
+    expect(tab.locator('.ticket')).to_have_count(0)
+    tab.close()
+    user['id']=uid
+    enabled=False
+    tab=reopen()
+    expect(tab.locator('#login')).to_be_visible()
+    expect(tab.locator('.ticket')).to_have_count(0)
+    tab.close()
+    enabled=True
+    tab=reopen()
+    expect(tab.locator('.ticket')).to_have_count(2)
+    page.evaluate("localStorage.removeItem('pharma_cloud_v1:'+location.origin)")
+    expect(tab.locator('#login')).to_be_visible()
+    expect(tab.locator('.ticket')).to_have_count(0)
+    tab.close()
+    trainer_login()
+    tab=reopen()
+    expect(tab.locator('.ticket')).to_have_count(2)
+    tab.locator('#logout').click()
+    expect(tab.locator('#login')).to_be_visible()
+    tab.close()
+    tab=reopen()
+    expect(tab.locator('#login')).to_be_visible()
+    assert tab.evaluate("!!localStorage.getItem('pharma_cloud_v1:'+location.origin)")
+    context.close()
 
 
 if __name__ == "__main__":
