@@ -1423,11 +1423,14 @@ const $id = id => document.getElementById(id);
 const svgIcon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 function menuIcon(name){
   return `<svg class="menu-icon" viewBox="0 0 100 100" aria-hidden="true">
-    <circle class="menu-ring-light" cx="50" cy="50" r="42" stroke-width="6.5" stroke="var(--icon-ring)" fill="var(--card)"/>
-    <use class="menu-ring-dark" href="icons/navigation.svg#dark-ring"/>
     <use class="menu-glyph" href="icons/navigation.svg#${name}"/>
   </svg>`;
 }
+const menuArrow = `<svg class="menu-arrow" viewBox="0 0 100 100" aria-hidden="true">
+  <circle class="menu-ring-light" cx="50" cy="50" r="42" stroke-width="6.5" stroke="var(--icon-ring)" fill="var(--card)"/>
+  <use class="menu-ring-dark" href="icons/navigation.svg#dark-ring"/>
+  <path d="M44 34 60 50 44 66" fill="none" stroke="var(--icon-glyph)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
 const ICON = {
   check: svgIcon('<path d="M4.5 12l5 5 10-10"/>'),
   close: svgIcon('<path d="M6 6l12 12M18 6 6 18"/>'),
@@ -1476,6 +1479,7 @@ function tile(o){
     <button class="tile" type="button" data-act="${o.act || 'go'}" ${attrs}>
       ${menuIcon(o.icon)}
       <span class="tile-body"><span class="tile-title">${o.title}</span>${o.desc ? `<span class="tile-desc">${o.desc}</span>` : ''}${o.meta ? `<span class="tile-meta">${o.meta}</span>` : ''}</span>
+      ${menuArrow}
     </button>${o.reset ? resetButton(`data-act="reset" ${attrs}`, o.reset) : ''}
   </div>`;
 }
@@ -1641,7 +1645,7 @@ function viewHowTo(){
 
 function rxRow(attrs, title, icon){
   return `<button class="rx-row" type="button" ${attrs}>
-      ${menuIcon(icon)}<span class="rx-lbl">${title}</span><span class="rx-go" aria-hidden="true">${ICON.chevron}</span></button>`;
+      ${menuIcon(icon)}<span class="rx-lbl">${title}</span>${menuArrow}</button>`;
 }
 // Экран «Тесты»: зачёты по семестрам, экзамен и карточки по темам
 function viewTests(){
@@ -3014,7 +3018,7 @@ function myGrpRemove(id){
 function myGrpListHtml(){
   const gs = myGrpLoad(), rs = myrxLoad();
   const rows = gs.map(g => { const n = rs.filter(r => r.tests.includes('g_' + g.id)).length;
-    return `<div class="my-grp"><button class="my-grp-t my-grp-open" type="button" data-act="myGrpOpen" data-g="${esc(g.id)}">${menuIcon('folder-compact')}<span><b>${esc(g.name)}</b><small>${n ? myrxRecipes(n) : 'Пока пусто'}</small></span></button>
+    return `<div class="my-grp"><button class="my-grp-t my-grp-open" type="button" data-act="myGrpOpen" data-g="${esc(g.id)}">${menuIcon('folder-compact')}<span><b>${esc(g.name)}</b><small>${n ? myrxRecipes(n) : 'Пока пусто'}</small></span>${menuArrow}</button>
       <button class="my-grp-b" type="button" data-act="myGrpEdit" data-g="${esc(g.id)}" aria-label="Переименовать папку «${esc(g.name)}»">${ICON.pen}</button>
       <button class="my-grp-b" type="button" data-act="myGrpDel" data-g="${esc(g.id)}" aria-label="Удалить папку «${esc(g.name)}»">${MYRX_ICO.trash}</button></div>`; }).join('');
   return `<div class="my-groups"><div class="my-grp-head"><h2>Папки</h2><button class="my-linkbtn" type="button" data-act="myGrpNew">+ Новая папка</button></div>${rows}</div>`;
