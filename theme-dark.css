@@ -42,9 +42,9 @@ html[data-theme="dark"]{
 }
 
 /* Центр двойной рамки смещён из-за тени. */
-html[data-theme="dark"] .menu-frame-light{display:none}
-html[data-theme="dark"] .menu-frame-dark{display:inline}
-html[data-theme="dark"] .menu-glyph{transform:translate(-2px,-2px) scale(.8);transform-origin:50% 50%}
+html[data-theme="dark"] .menu-ring-light{display:none}
+html[data-theme="dark"] .menu-ring-dark{display:inline}
+html[data-theme="dark"] .menu-arrow path{transform:translate(-2px,-2px) scale(.86);transform-origin:50% 50%}
 
 /* Рамки скрыты в тёмной теме; клавиатурный фокус остаётся видимым.
    Приоритет нужен для кнопок диагностики и анимированных ответов. */

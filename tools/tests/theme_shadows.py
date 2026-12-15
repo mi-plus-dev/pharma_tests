@@ -16,12 +16,12 @@ def verify(browser, url):
         button = page.get_by_role("button", name="Тесты", exact=True)
         icon = button.locator(".menu-icon")
         arrow = button.locator(".menu-arrow")
-        expect(arrow.locator("rect, circle, use")).to_have_count(0)
+        expect(icon.locator(".menu-ring-light, .menu-ring-dark")).to_have_count(0)
         expect(arrow.locator("path")).to_be_visible()
         expect(icon.locator(".menu-glyph")).to_have_attribute("href", "icons/navigation.svg#home-tests")
-        expect(icon.locator(".menu-frame-" + theme)).to_be_visible()
+        expect(arrow.locator(".menu-ring-" + theme)).to_be_visible()
         other = "light" if theme == "dark" else "dark"
-        expect(icon.locator(".menu-frame-" + other)).to_be_hidden()
+        expect(arrow.locator(".menu-ring-" + other)).to_be_hidden()
 
     feedback = page.get_by_role("button", name="Предложения по улучшению")
     expect(feedback).to_have_css("text-decoration-line", "underline")

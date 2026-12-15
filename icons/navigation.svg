@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg">
-  <symbol id="dark-frame" viewBox="0 0 100 100">
-    <rect x="7" y="8" width="88" height="88" rx="33" fill="var(--icon-shadow, #425047)"/>
-    <rect x="5" y="5" width="86" height="86" rx="32" fill="var(--icon-face, #3789DB)" stroke="#303D34" stroke-width="3.8"/>
-    <rect x="16.8" y="16.8" width="62.4" height="62.4" rx="20.2" fill="var(--card, #fff)" stroke="#303D34" stroke-width="5.2"/>
+  <symbol id="dark-ring" viewBox="0 0 100 100">
+    <circle cx="51" cy="52" r="44" fill="var(--icon-shadow, #425047)"/>
+    <circle cx="48" cy="48" r="43" fill="var(--icon-face, #3789DB)" stroke="#303D34" stroke-width="3.8"/>
+    <circle cx="48" cy="48" r="31.2" fill="var(--card, #fff)" stroke="#303D34" stroke-width="5.2"/>
   </symbol>
   <symbol id="guide" viewBox="0 0 100 100">
     <g transform="translate(50 50) scale(1.16) translate(-24 -24)" fill="none" stroke="var(--icon-glyph, #0B253E)" stroke-width="3.35" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8H11a5 5 0 0 0-5 5v25a5 5 0 0 0 5 5h17M32 8h5a5 5 0 0 1 5 5v9"/><rect x="16" y="5" width="16" height="9" rx="3"/><circle cx="24" cy="5" r="3.5" fill="var(--card, #fff)"/><path d="m12 21 3 3 5-6m4 3h11M12 32l3 3 5-6m4 3h4"/><rect x="24" y="29" width="23" height="11" rx="5.5" transform="rotate(-45 35.5 34.5)" fill="var(--card, #fff)"/><path d="m32 31 7 7"/></g>
