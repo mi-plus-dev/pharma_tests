@@ -1742,7 +1742,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v239';
+const APP_VERSION = 'v240';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -4373,7 +4373,6 @@ function swipeConfig(){
     let x = dx;
     if((x<0 && !cfg.canNext) || (x>0 && !cfg.canPrev)) x = x/4; // сопротивление, если дальше нельзя
     el.style.transform = `translateX(${x}px) rotate(${x/28}deg)`;
-    el.style.opacity = String(Math.max(0.4, 1 - Math.abs(x)/320));
   }
   view.addEventListener('pointerdown', e => {
     if(!e.isPrimary){ end(false); return; }

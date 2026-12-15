@@ -180,7 +180,7 @@ def verify(page, url, chromium):
         }""", path)
         for x, (shift, tilt, opacity) in zip(path, frames, strict=True):
             assert shift == x and abs(tilt - x/28) < 0.01, frames
-            assert abs(opacity - max(0.4, 1 - abs(x)/320)) < 0.001, frames
+            assert opacity == 1, frames
         page.wait_for_timeout(450)
         assert page.evaluate("cur().pos") == expected, path
     expect(caption).to_be_visible()
