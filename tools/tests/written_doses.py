@@ -10,6 +10,19 @@ def verify(page, url):
     page.goto(url)
     page.get_by_role("button", name="Продолжить без профиля").click()
 
+    # The reference length sets the limit, even with missing or extra letters.
+    latin_cases = [
+        ("", "Mesatoni", 0), ("Tab. Mesatoni", "Mesatoni", 1),
+        ("Mesatani", "Mesatoni", 2), ("Masatani", "Mesatoni", 0),
+        ("Mesatoniab", "Mesatoni", 0), ("Meastoni", "Mesatoni", 2),
+        ("Labatalali", "Labetaloli", 2), ("Labatalala", "Labetaloli", 0),
+        ("xxcdefghi", "abcdefghi", 2), ("xxxdefghi", "abcdefghi", 0),
+        ("cdefghi", "abcdefghi", 2), ("defghi", "abcdefghi", 0),
+        ("badcefghi", "abcdefghi", 2), ("abcedfgh", "abcdefghi", 2),
+    ]
+    for answer, key, expected in latin_cases:
+        assert page.evaluate("([u,k]) => latinMatch(u,k)", [answer, key]) == expected, (answer, key)
+
     cases = [
         ("0,001", "0,001 таб.", True), ("0.001", "0,001 г", True),
         ("1", "1 мл", False), ("1", "1 г", True), ("1", "1 мг", False),

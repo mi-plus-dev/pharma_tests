@@ -383,22 +383,31 @@ function recipeLatinOptions(name){
   }
   return RX_LAT_CACHE.get(name);
 }
-// Ровно одна опечатка: лишняя, пропущенная или заменённая буква, либо две соседние буквы местами
-function oneTypo(a, b){
+// После общего префикса пробуем исправить первое различие. Глубина поиска не больше двух.
+function withinLatinTypos(a, b, limit){
   if(a === b) return true;
-  const la = a.length, lb = b.length;
-  if(Math.abs(la-lb) > 1) return false;
-  let i = 0; while(i<la && i<lb && a[i]===b[i]) i++;
-  if(la === lb) return a.slice(i+1) === b.slice(i+1) || (a[i]===b[i+1] && a[i+1]===b[i] && a.slice(i+2) === b.slice(i+2));
-  return la > lb ? a.slice(i+1) === b.slice(i) : b.slice(i+1) === a.slice(i);
+  if(!limit || Math.abs(a.length - b.length) > limit) return false;
+  let i = 0;
+  while(i < a.length && a[i] === b[i]) i++;
+  a = a.slice(i);
+  b = b.slice(i);
+  if(!a || !b) return true; // остаток укладывается в проверенную разницу длин
+  const next = limit - 1;
+  if(withinLatinTypos(a.slice(1), b.slice(1), next) ||
+     withinLatinTypos(a.slice(1), b, next) ||
+     withinLatinTypos(a, b.slice(1), next)) return true;
+  // Перестановка соседей считается одной ошибкой, даже в сочетании с пропуском.
+  const swap = s => s[1] + s[0] + s.slice(2);
+  return (a.length > 1 && withinLatinTypos(swap(a), b, next)) ||
+         (b.length > 1 && withinLatinTypos(a, swap(b), next));
 }
-// 0 — неверно, 1 — верно, 2 — верно, но с опечаткой (допускается только в длинных названиях — от 9 букв, чтобы короткие не путались)
+// 0 — неверно, 1 — точное совпадение, 2 — принято с опечатками
 function latinMatch(user, latin, name){
   const u = latinKey(latinStrip(user));
   if(!u) return 0;
   const opts = [...latinOptions(latin), ...recipeLatinOptions(name)].map(latinKey).filter(Boolean);
   if(opts.includes(u)) return 1;
-  return opts.some(o => o.length >= 9 && oneTypo(u, o)) ? 2 : 0;   // длина считается по эталону: в 9-буквенном названии пропущенная буква — тоже одна опечатка
+  return opts.some(o => withinLatinTypos(u, o, o.length <= 8 ? 1 : 2)) ? 2 : 0;
 }
 const latinOk = (user, latin, name) => latinMatch(user, latin, name) > 0;
 
@@ -1733,7 +1742,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v233';
+const APP_VERSION = 'v235';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -2083,7 +2092,7 @@ function wrComparison(d, st){
     return `<p class="wr-legacy">${wrMark(st.correct)} ${st.correct ? 'Верно' : 'Есть неточности'}</p>`;
   }
   const fields = [
-    ['Латынь', st.latinOk, st.typed.latin, d[4], st.latinOk && st.latinTypo ? `Принято, но в написании опечатка — верно: ${d[4]}` : ''],
+    ['Латынь', st.latinOk, st.typed.latin, d[4], st.latinOk && st.latinTypo ? `Ответ принят. Правильное написание — ${d[4]}` : ''],
     ['Концентрация', st.doseOk, st.typed.dose, d[1], doseUnitNote(st.typed.dose)],
     ['Группа', st.groupOk, st.typed.group, grpText(d)]
   ];
