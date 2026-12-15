@@ -269,6 +269,8 @@ def reference_navigation(browser, url):
     row.click()
     detail = page.get_by_role("heading", name="Метопролол", exact=True)
     expect(detail).to_be_visible()
+    expect(page.locator(".ref-drug-group")).to_be_visible()
+    expect(page.locator(".ref-forms tbody tr")).to_have_count(1)
     expect(page.get_by_role("dialog")).to_have_count(0)
     page.reload()
     expect(detail).to_be_visible()
@@ -288,6 +290,14 @@ def reference_navigation(browser, url):
     page.get_by_role("button", name="Справочник", exact=True).click()
     expect(row).to_be_focused()
     page.wait_for_function("previous => Math.abs(scrollY - previous) < 30", arg=previous_scroll)
+    search.fill("Сальбутамол")
+    page.locator("#refList button").first.click()
+    expect(page.locator(".ref-drug-group")).to_have_count(0)
+    expect(page.locator(".ref-drug")).not_to_contain_text("О препарате")
+    expect(page.locator(".ref-description dt").first).to_have_text("Классификация")
+    expect(page.locator(".ref-forms tbody tr")).to_have_count(2)
+    expect(page.locator(".ref-forms tbody tr").last.locator("td")).to_have_text(["Аэрозоль", "ингаляционно"])
+    expect(page.locator(".ref-forms td").first).to_have_css("border-top-width", "1px")
     assert not page.errors, page.errors
     page.close()
 

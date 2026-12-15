@@ -1450,6 +1450,7 @@ let topName = '';
 function setTop(t){
   document.querySelector('.topbar').classList.toggle('is-session', !!t.compact);
   document.querySelector('.topbar').classList.toggle('is-empty', !t.back && !t.title && !t.count && t.progress==null);
+  $id('feedbackBtn').hidden = mode==='menu';
   $id('backBtn').hidden = !t.back;
   if(t.back) $id('backLabel').textContent = t.back;
   topName = t.title || '';   // верхний заголовок не рисуем (он дублировал заголовок страницы); название нужно только для экранных дикторов и вкладки
@@ -1942,10 +1943,7 @@ function setReferenceAliases(open){
   view.querySelector('.ref-alias-more').setAttribute('aria-expanded', String(open));
 }
 function referenceForms(d, details){
-  if(!details?.additionalForms?.length){
-    return `<dl class="facts ref-dose">${facts([[FIELDS.dose,d[1]], [FIELDS.route,d[2]]])}</dl>`;
-  }
-  const forms = [[d[1], d[2]], ...details.additionalForms];
+  const forms = [[d[1], d[2]], ...(details?.additionalForms || [])];
   return `<table class="ref-forms">
     <thead><tr><th scope="col">${FIELDS.dose}</th><th scope="col">${FIELDS.route}</th></tr></thead>
     <tbody>${forms.map(([form, route]) => route
@@ -1966,7 +1964,7 @@ function referenceFacts(details){
     <div class="fact"><dt>Побочные эффекты</dt><dd><ul>${list(details.sideEffects)}</ul></dd></div>
     <div class="fact"><dt>Противопоказания</dt><dd>
       <ul class="ref-terms">${terms('contraindications')}</ul>
-      <h3>С осторожностью</h3>
+      <h2>С осторожностью</h2>
       <ul class="ref-terms">${terms('precautions')}</ul>
     </dd></div>
   </dl>`;
@@ -1979,13 +1977,12 @@ function viewReferenceDrug(){
     <header class="page-head ref-drug-heading">
       <div class="ref-title"><h1>${esc(d[0])}</h1>${referenceAliases(d[0])}</div>
       <p class="drug-latin" lang="la">${esc(d[4])}</p>
-      <p class="ref-drug-group">${esc(grpText(d))}</p>
+      ${details?.classification ? '' : `<p class="ref-drug-group">${esc(grpText(d))}</p>`}
     </header>
     ${referenceForms(d, details)}
-    <section class="ref-description" aria-labelledby="refDescription">
-      <h2 id="refDescription">О препарате</h2>
+    <div class="ref-description">
       ${details ? referenceFacts(details) : drugFacts(d, false, true)}
-    </section>
+    </div>
   </article>`;
 }
 

@@ -59,7 +59,9 @@ def verify(browser, url):
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Продолжить без профиля").click()
     page.evaluate("Object.values(TOURS).forEach(t => store.set(t.key,true))")
-    check_form("Главная")
+    expect(page.locator("#feedbackBtn")).to_be_hidden()
+    page.get_by_role("button", name="Предложения по улучшению").click()
+    expect(page.locator("#fbContext")).to_contain_text("Главная")
     send.click()
     expect(page.locator("#fbMsg")).to_be_visible()
     assert not posts

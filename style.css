@@ -119,9 +119,8 @@ svg{display:block;flex:none}
 .topbar-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:38px}
 .topbar.is-empty{position:relative;padding-top:var(--safe-t);padding-bottom:0;background:transparent;border-bottom:0}
 .topbar.is-empty .topbar-row{position:absolute;top:calc(10px + var(--safe-t));right:8px}
-.topbar.is-empty:has(+ #view .rx-head) .topbar-row{top:calc(41px + var(--safe-t))}
 .topbar.is-empty + #view{display:flow-root}
-.topbar.is-empty + #view h1{padding-right:44px}
+.topbar.is-empty + #view .page-head h1{padding-right:44px}
 .btn-back{min-width:0;max-width:100%}
 #backLabel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn-back{grid-column:1;justify-self:start;display:inline-flex;align-items:center;gap:2px;height:36px;padding:0 14px 0 8px;border:2px solid var(--edge);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;box-shadow:var(--shadow-sm);transition:transform .15s,box-shadow .15s}
@@ -360,31 +359,22 @@ div.sheet-text i{font-family:var(--serif);color:var(--green)}
 .ref-drug-heading h1{font-size:clamp(22px,6.6vw,29px);line-height:1.2}
 .ref-drug-heading .drug-latin{margin-top:5px;font-size:17px}
 .ref-drug-heading .ref-drug-group{margin-top:12px;color:var(--accent);font-weight:600}
-.ref-dose{
-  grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding:0;
-  border:1px solid var(--line);background:var(--inset);overflow-wrap:anywhere;
-}
-.ref-dose .fact{padding:14px;border:0}
-.ref-dose .fact + .fact{border-inline-start:1px solid var(--line)}
-.ref-dose dd{font-weight:600}
 .ref-forms{
   width:100%;table-layout:fixed;border-spacing:0;border:1px solid var(--line);border-radius:var(--r-md);
   background:var(--inset);text-align:left;overflow-wrap:anywhere;font-size:15px;font-weight:600;
 }
-.ref-forms th{padding:14px 12px 0;color:var(--muted);font-size:13px;font-weight:600;vertical-align:bottom}
-.ref-forms td{padding:7px 12px 12px}
-.ref-forms tr + tr td{border-top:1px solid var(--line);padding-top:12px}
+.ref-forms th{padding:10px 12px;color:var(--muted);font-size:13px;font-weight:600;vertical-align:middle}
+.ref-forms td{padding:12px;border-top:1px solid var(--line)}
 .ref-forms :is(th,td) + :is(th,td){border-inline-start:1px solid var(--line)}
 .ref-drug .fact dt{margin-bottom:5px;font-size:13px}
 .ref-drug .fact dd{line-height:1.55}
-.ref-description{margin-top:26px}
-.ref-description h2{margin:0 0 8px;font-size:17px}
+.ref-description{margin-top:12px}
 .ref-description .facts{margin:0;padding:0;border:0;background:transparent;overflow-wrap:anywhere}
 .ref-description .fact{padding:12px 0}
 .ref-drug .ref-article dt{color:var(--ink);font-size:16px;font-weight:700}
 .ref-article :is(ul,ol){margin:0;padding-inline-start:1.4em}
 .ref-article li::marker{color:var(--accent);font-weight:600}
-.ref-article h3{margin:14px 0 2px;color:var(--muted);font:600 14px/1.5 var(--sans)}
+.ref-article h2{margin:14px 0 2px;color:var(--muted);font:600 14px/1.5 var(--sans)}
 .ref-article .ref-terms{padding:0;list-style:none}
 .ref-term{
   display:block;min-height:44px;padding:8px 0;border:0;background:none;color:var(--accent);
@@ -394,10 +384,6 @@ div.sheet-text i{font-family:var(--serif);color:var(--green)}
 .ref-term:active{color:var(--ink)}
 .ref-reason-title{font:700 18px/1.3 var(--sans);overflow-wrap:anywhere}
 .ref-reason{margin:0 0 18px;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
-@media (max-width:365px){
-  .ref-dose{grid-template-columns:1fr}
-  .ref-dose .fact + .fact{border-inline-start:0;border-top:1px solid var(--line)}
-}
 .input[type=search]::-webkit-search-decoration{-webkit-appearance:none}
 .empty{display:grid;justify-items:center;gap:12px;padding:36px 24px;border:2px dashed var(--edge);border-radius:var(--r-lg);background:var(--card);text-align:center}
 .empty svg{width:40px;height:40px;color:var(--green)}
