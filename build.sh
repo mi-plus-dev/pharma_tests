@@ -12,5 +12,6 @@ ES="npx --yes esbuild@0.25.0"
 for f in data.js recipe-bot.js app.js profile-config.js profile-cloud.js profile-auth.js study-stats.js profile.js; do $ES "$f" --minify --charset=utf8 --legal-comments=none --log-level=warning --outfile="$OUT/$f"; done
 for f in style.css theme-dark.css; do $ES "$f" --minify --charset=utf8 --log-level=warning --outfile="$OUT/$f"; done
 cp index.html sw.js manifest.webmanifest .nojekyll "$OUT"/
-cp -r icons fonts vendor "$OUT"/
+cp -r icons fonts vendor admin "$OUT"/
+mkdir -p "$OUT/supabase/migrations"; cp supabase/migrations/20261217000100_feedback.sql "$OUT/supabase/migrations/"
 echo "Готово: $OUT/"; du -sh "$OUT"

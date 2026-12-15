@@ -1248,3 +1248,6 @@ html[data-theme="dark"] .victory{--bubble:rgba(95,174,240,.15)}
 }
 .victory-input{font-family:inherit;resize:vertical}
 .victory-count{text-align:right;font-size:13px;color:var(--muted);margin:4px 2px 0}
+#fbReplies{margin-top:16px;overflow-wrap:anywhere;white-space:pre-wrap}
+#fbReplies summary{cursor:pointer;font-weight:600;color:var(--accent)}
+#fbReplies .my-meta{border-top:1px solid var(--line);padding-top:10px}

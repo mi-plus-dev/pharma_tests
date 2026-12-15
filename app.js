@@ -1733,9 +1733,35 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v229';
-const FEEDBACK_EMAIL = 'mi.plus.dev@gmail.com';   // на этот адрес приходят «Предложения по улучшению» (запасной вариант через mailto)
-const FEEDBACK_FORM_ID = '25b7c80b0e6428598e3e16eeedf8994a';   // случайная строка FormSubmit вместо открытого адреса в запросе
+const APP_VERSION = 'v230';
+const feedbackQueue='pharma-feedback-v1:';
+async function submitFeedback(data,owner){
+  if(owner!==studyOwner()) throw Error();
+  return profileAuth.studyRpc('send_feedback',data,owner);
+}
+async function retryFeedback(){
+  if(!profileAuth.remote || !navigator.onLine) return;
+  const owner=studyOwner();
+  for(const key of studyKeys(feedbackQueue+owner+':')){
+    try{
+      const data=store.get(key);
+      if(data && await submitFeedback(data,owner)===true) store.del(key);
+    }catch{break;}
+  }
+}
+window.addEventListener('online',retryFeedback);
+window.addEventListener('load',retryFeedback);
+window.addEventListener('profile-session-change',retryFeedback);
+function feedbackReplies(){
+  const target=$id('fbReplies'), owner=studyOwner();
+  if(!profileAuth.remote || !owner) return;
+  profileAuth.studyRpc('feedback_replies',{},owner).then(rows=>{
+    if(!target.isConnected || owner!==studyOwner() || !rows?.length) return;
+    target.innerHTML=`<summary>Ответы поддержки · ${rows.length}</summary>`+
+      rows.map(row=>`<p class="my-meta">${esc(row.message)}</p><p>${esc(row.reply)}</p>`).join('');
+    target.hidden=false;
+  }).catch(()=>{});
+}
 // У папок и собственных карточек заголовок может содержать личные данные.
 function feedbackSection(){
   switch(mode){
@@ -3908,39 +3934,43 @@ const ACTIONS = {
     openSheet(`<h2 class="sheet-title" id="sheetTitle">Предложения по улучшению</h2>
       <p class="sheet-text">Что неудобно, чего не хватает, где ошибка? Напишите своими словами.</p>
       <textarea class="input my-ta is-short" id="fbText" rows="5" maxlength="2000" placeholder="Например: хочу сортировку рецептов по названию" aria-label="Ваше предложение" aria-describedby="fbContext" style="font-family:inherit"></textarea>
-      <p class="my-meta" id="fbContext">К сообщению приложим данные<br>${esc(section)} · ${APP_VERSION} · ${esc(FEEDBACK_BROWSER)}</p>
+      <p class="my-meta" id="fbContext">${profileAuth.remote && studyOwner() ? 'Отправим с именем профиля. Ответ появится в этом окне.' : 'Отправим анонимно, без возможности ответа.'}<br>${esc(section)} · ${APP_VERSION} · ${esc(FEEDBACK_BROWSER)}</p>
       <p class="my-meta" id="fbMsg" role="status" hidden></p>
       <div class="actions actions-even">
         <button class="btn btn-secondary" type="button" data-act="close">Отмена</button>
         <button class="btn btn-primary" type="button" data-act="feedbackSend" data-section="${esc(section)}">Отправить</button>
-      </div>`);
+      </div><details id="fbReplies" hidden></details>`);
+    feedbackReplies();
   },
   feedbackSend: async el => {
     const ta = $id('fbText'), msg = $id('fbMsg'); if(!ta || !msg || el.disabled) return;
     const text = ta.value.trim(), say = t => { msg.textContent = t; msg.hidden = false; };
     if(!text){ say('Напишите пару слов, и можно отправлять.'); ta.focus(); return; }
-    const subj = 'Обратная связь: Рецепты';
-    const details = {'Раздел':el.dataset.section, 'Версия приложения':APP_VERSION, 'Браузер':FEEDBACK_BROWSER};
-    el.disabled = true; el.textContent = 'Отправляем…'; msg.hidden = true;
-    try{   // отправка на почту через FormSubmit (своего сервера у приложения нет)
-      const res = await fetch('https://formsubmit.co/ajax/' + FEEDBACK_FORM_ID, {
-        method:'POST', headers:{'Content-Type':'application/json', 'Accept':'application/json'},
-        body: JSON.stringify({message:text, _subject:subj, _captcha:'false', _template:'table', _honey:'', ...details})
-      });
-      const j = await res.json().catch(() => ({}));
-      if(!res.ok || String(j.success)!=='true') throw new Error('send');
+    const owner=studyOwner();
+    if(!el.ticket || el.message!==text || el.owner!==owner){
+      el.ticket=studyRunId(); el.message=text; el.owner=owner;
+    }
+    const data={ticket:el.ticket,message:text,section:el.dataset.section,version:APP_VERSION,browser:FEEDBACK_BROWSER};
+    el.disabled=ta.disabled=true; el.textContent='Отправляем…'; msg.hidden=true;
+    try{
+      const sent=await submitFeedback(data,owner);
       if(!el.isConnected) return;
+      if(sent!==true){ say('Слишком много сообщений. Попробуйте через минуту.'); return; }
       myrxSheet(`<h2 class="sheet-title" id="sheetTitle">Спасибо!</h2><p class="sheet-text">Сообщение отправлено. Мы обязательно его прочитаем.</p>${CLOSE_BTN}`);
-    }catch(_){   // нет сети или сервис не ответил: письмо откроется в почтовом приложении, текст не потеряется
+    }catch{
       if(!el.isConnected) return;
-      el.disabled = false; el.textContent = 'Отправить';
-      say('Не удалось отправить напрямую. Отправьте письмо в почтовом приложении. ');
-      const body = [text, '', ...Object.entries(details).map(([key,value]) => key + ': ' + value)].join('\n');
-      const link = document.createElement('a');
-      link.textContent = 'Открыть почту';
-      link.href = 'mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
-      msg.append(link);
-      link.click();
+      say('Не удалось подтвердить отправку. Можно повторить попытку или сохранить сообщение на устройстве.');
+      if(!profileAuth.remote) return;
+      const queue=document.createElement('button');
+      queue.type='button';queue.className='feedback-link';queue.textContent='Сохранить и отправить позже';
+      queue.onclick=()=>{
+        if(ta.value.trim()!==text || owner!==studyOwner()){ say('Данные изменились. Нажмите «Отправить» ещё раз.'); return; }
+        if(!store.set(feedbackQueue+owner+':'+data.ticket,data)){say('Не удалось сохранить сообщение.');return;}
+        myrxSheet(`<h2 class="sheet-title" id="sheetTitle">Сохранено на устройстве</h2><p class="sheet-text">Попробуем отправить сообщение при восстановлении связи или следующем запуске с этим профилем.</p>${CLOSE_BTN}`);
+      };
+      msg.append(queue);
+    }finally{
+      el.disabled=ta.disabled=false;el.textContent='Отправить';
     }
   },
   myrxExportOpen: () => myrxOpenSend(),

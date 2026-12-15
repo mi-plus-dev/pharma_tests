@@ -1,6 +1,6 @@
 /* Service worker: приложение целиком работает без интернета.
    Чтобы выпустить обновление, увеличьте номер в CACHE и APP_VERSION (app.js) (pharma-v1 -> pharma-v2). */
-const CACHE = 'pharma-v229';
+const CACHE = 'pharma-v230';
 const CORE = ['./', './index.html', './style.css', './theme-dark.css', './data.js', './app.js', './profile-config.js', './profile-cloud.js', './vendor/auth.js', './profile-auth.js', './profile.js', './study-stats.js', './recipe-bot.js', './manifest.webmanifest', './icons/favicon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/splash-icon.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/navigation.svg', './icons/podium.svg',
   './fonts/fonts.css',
   './fonts/golos-text-cyrillic-ext.woff2',
@@ -33,6 +33,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if(req.method !== 'GET') return;
   if(new URL(req.url).origin !== location.origin) return;
+  if(req.url.startsWith(new URL('./admin/',self.registration.scope).href)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(req, {ignoreSearch: true});
