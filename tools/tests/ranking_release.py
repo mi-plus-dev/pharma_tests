@@ -46,6 +46,8 @@ def local_ranking(browser, url):
     }""")
     page.get_by_role("button", name="Рейтинг", exact=True).click()
     page.locator('[data-rank-metric="tests"]').click()
+    expect(page.locator(".rank-heading")).to_have_text("Рейтинг")
+    expect(page.locator(".rank-heading + .rank-tabs")).to_be_visible()
     expect(page.locator(".rank-name")).to_have_text(["Аня", "Миша"])
     expect(page.locator(".rank-score")).to_have_text(["2 теста", "1 тест"])
     page.locator('[data-rank-metric="streak"]').click()

@@ -232,17 +232,9 @@ async function saveRankCache(metric,readers,page){
     }
   }catch{ /* Последний сохранённый рейтинг доступен при сбое сети или хранилища. */ }
 }
-function rankIdentity(){
-  const account=profileAuth.rankingIdentity?.();
-  return account ? `${profileAvatar(account)}<span>Вы · ${esc(account.name)}</span>` : '';
-}
-function refreshRankIdentity(){
-  const identity=document.querySelector('[data-rank-identity]');
-  if(!identity) return;
+function refreshRankingOwner(){
   const container=document.getElementById('rankingResults');
-  if(container && container.rankOwner!==studyOwner()){ render(); return; }
-  const html=rankIdentity();
-  if(identity.rankMarkup!==html){ identity.innerHTML=html; identity.rankMarkup=html; }
+  if(container && container.rankOwner!==studyOwner()) render();
 }
 const rankAvatarLoads=new WeakMap();
 const rankAvatarObserver=typeof IntersectionObserver==='function' ? new IntersectionObserver(entries=>{
@@ -421,9 +413,6 @@ async function startRanking(container,metric){
         if(!podium.length) container.querySelector('[data-rank-status]').textContent='Пока нет результатов по этому показателю.';
       }else if(snapshot.places.length) container.dataset.rankCached='true';
     }
-    if(studyOwner() && !profileAuth.rankingIdentity() && profileAuth.status==='idle' && navigator.onLine){
-      profileAuth.load();
-    }
   }
   await loadRanking(container,metric);
 }
@@ -559,16 +548,12 @@ function paintRankPage(container,metric,result,offset,fromServer=false){
 }
 function viewRanking(){
   setTop({});
-  const metric=rankingMetric, identityMarkup=rankIdentity();
+  const metric=rankingMetric;
   queueMicrotask(()=>{
     const container=document.getElementById('rankingResults');
-    if(container && metric===rankingMetric){
-      const identity=view.querySelector('[data-rank-identity]');
-      identity.rankMarkup=identityMarkup;
-      startRanking(container,metric);
-    }
+    if(container && metric===rankingMetric) startRanking(container,metric);
   });
-  return `<header class="page-head"><h1>Рейтинг</h1><p>${profileAuth.remote?'Участники тренажёра':'Участники на этом устройстве'}</p><div class="rank-identity" data-rank-identity>${identityMarkup}</div></header>
+  return `<header class="page-head rank-heading"><h1>Рейтинг</h1></header>
     <div class="rank-tabs" role="group" aria-label="Показатель рейтинга">${RANK_METRICS.map(key=>`<button type="button" data-rank-metric="${key}" aria-pressed="${key===metric}">${STUDY_METRICS[key].tab}</button>`).join('')}</div>
     <section class="ranking-results" id="rankingResults">
     <h2>${STUDY_METRICS[metric].label}</h2><p>${STUDY_METRICS[metric].hint}</p>
@@ -581,9 +566,9 @@ document.addEventListener('click',event=>{
   const more=event.target.closest('[data-rank-more]');
   if(more) loadRanking(more.parentElement,rankingMetric,Number(more.dataset.offset));
 });
-window.addEventListener('profile-session-change',refreshRankIdentity);
+window.addEventListener('profile-session-change',refreshRankingOwner);
 window.addEventListener('storage',event=>{
-  if(profileAuth.remote && (!event.key || event.key.startsWith(profileAuth.sessionKey))) refreshRankIdentity();
+  if(profileAuth.remote && (!event.key || event.key.startsWith(profileAuth.sessionKey))) refreshRankingOwner();
 });
 window.addEventListener('offline',()=>{
   const container=document.getElementById('rankingResults');

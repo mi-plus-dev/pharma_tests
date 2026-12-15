@@ -1178,14 +1178,11 @@ html.kb-open .app:has(.wr-field input:focus) .topbar{position:static}
   text-align:center;overflow-wrap:anywhere;
 }
 .ranking-results>p{color:var(--muted)}
-.topbar.is-empty:has(+ #view .rank-identity) .topbar-row{top:calc(3px + var(--safe-t))}
-.page-head:has(.rank-identity){margin:12px 2px 20px;padding-bottom:0;border-bottom:0}
+.topbar.is-empty:has(+ #view .rank-heading) .topbar-row{top:calc(3px + var(--safe-t))}
+.rank-heading{margin:12px 2px 20px;padding-bottom:0;border-bottom:0}
 .rank-tabs{display:flex;gap:4px;padding:2px;margin:0 0 17px;border-radius:14px;background:var(--inset)}
 .rank-tabs button{flex:1;min-height:40px;border:0;border-radius:10px;color:var(--muted);background:transparent;font:inherit;font-weight:600}
 .rank-tabs button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px var(--line)}
-.rank-identity{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:13px;font-weight:600;overflow-wrap:anywhere}
-.rank-identity:empty{display:none}
-.rank-identity .profile-avatar{width:28px;height:28px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:11px}
 .ranking-results h2{font:700 18px var(--display);margin:0 0 7px}
 .ranking-results>p{margin:0 0 13px;font-size:14px}
 .ranking-results [role=status]:empty,.ranking-results [hidden]{display:none}
