@@ -16,7 +16,7 @@
   --edge:var(--ink);                 /* цвет контуров (2px) */
   --hardc:rgba(24,39,33,.92);        /* цвет жёсткой тени */
   --accent:var(--green);
-  --icon-ring:#116BC5;
+  --icon-frame:#116BC5;
   --icon-glyph:#0B253E;
  
  
@@ -93,11 +93,11 @@ h1,h2,h3{font-family:var(--display)}
 @media (hover:hover){.rx-row:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--hardc)}}
 .rx-row:active{transform:translate(3px,3px);box-shadow:none}
 .rx-lbl{flex:1;min-width:0;overflow-wrap:anywhere}
-.menu-ring-dark{display:none}
+.menu-frame-dark{display:none}
 .menu-arrow{width:32px;height:32px;align-self:center}
 .rx-row>.menu-arrow{margin:0 12px 0 8px}
 #view:has(.rx-wrap>.reset-button) .rx-row>.menu-arrow{margin-right:30px}
-.rx-row>.menu-icon{width:50px;height:50px;margin:3px 8px 3px 0}
+.rx-row>.menu-icon{width:50px;height:50px;margin:3px 12px 3px 0}
 .rx-menu-group + .rx-menu-group{margin-top:22px}
 .rx-menu-label{
   margin:0 0 9px 2px;
