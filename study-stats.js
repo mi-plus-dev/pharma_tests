@@ -1,8 +1,8 @@
 // Одна запись на проверенный вопрос. Повторная синхронизация сохраняет тот же ключ.
 const STUDY_METRICS = {
-  recipes:{label:'Верно написано рецептов',tab:'Рецепты',hint:'Полностью верные ответы в режиме «Впиши сам».'},
-  streak:{label:'Лучшая серия без ошибок',tab:'Серия',hint:'Верные ответы подряд в тестах и в режиме «Впиши сам».'},
-  tests:{label:'Верно решено тестов',tab:'Тесты',hint:'Засчитываются вопросы, в которых верно выбраны все три ответа.'},
+  recipes:{label:'Верно написано рецептов',tab:'Рецепты',hint:'Верные ответы в режиме «Впиши сам».'},
+  streak:{label:'Лучшая серия без ошибок',tab:'Серия'},
+  tests:{label:'Верно решено тестов',tab:'Тесты',hint:'Верные ответы в режиме «Тесты».'},
   mistakes:{label:'Ошибочные ответы'}
 };
 const PROFILE_METRICS=['recipes','streak','mistakes'];
@@ -640,7 +640,8 @@ function viewRanking(){
   return `<header class="page-head rank-heading"><h1>Рейтинг</h1></header>
     <div class="rank-tabs" role="group" aria-label="Показатель рейтинга">${RANK_METRICS.map(key=>`<button type="button" data-rank-metric="${key}" aria-pressed="${key===metric}">${STUDY_METRICS[key].tab}</button>`).join('')}</div>
     <section class="ranking-results" id="rankingResults">
-    <h2>${STUDY_METRICS[metric].label}</h2><p>${STUDY_METRICS[metric].hint}</p>
+    <h2>${STUDY_METRICS[metric].label}</h2>
+    ${STUDY_METRICS[metric].hint ? `<p>${STUDY_METRICS[metric].hint}</p>` : ''}
     <div class="victory" hidden></div>
     <ol class="rank-podium" aria-label="Пьедестал"></ol><ol class="rank-list" start="4" aria-label="Остальные участники"></ol>
     <p role="status" data-rank-status></p><button type="button" class="btn btn-secondary" data-rank-more hidden>Показать ещё</button></section>`;

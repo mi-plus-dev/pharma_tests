@@ -131,6 +131,9 @@ def ranking(browser, url, legacy):
     page.goto(url)
     page.get_by_role("button", name="Продолжить без профиля").click()
     page.get_by_role("button", name="Рейтинг", exact=True).click()
+    hint = page.locator("#rankingResults > h2 + p")
+    expect(hint).to_have_text("Верные ответы в режиме «Впиши сам».")
+
     def wait_snapshot(metric, predicate):
         deadline = time.monotonic() + 8
         while not predicate(page.evaluate("metric=>rankSnapshot(metric)", metric)):
@@ -154,7 +157,7 @@ def ranking(browser, url, legacy):
     size = 2
     page.get_by_role("button", name="Серия", exact=True).click()
     expect(page.locator("[data-rank-metric]")).to_have_text(["Рецепты", "Серия", "Тесты"])
-    expect(page.locator("#rankingResults > p").first).to_have_text("Верные ответы подряд в тестах и в режиме «Впиши сам».")
+    expect(hint).to_have_count(0)
     expect(page.locator(".podium-member")).to_have_count(2)
     expect(page.locator(".place-1 img")).to_have_count(1)
     expected = ["study_leaderboard_members"] if legacy else [
@@ -164,6 +167,7 @@ def ranking(browser, url, legacy):
     page.locator('[data-rank-metric="tests"]').click()
     expect(page.locator(".rank-link")).to_be_visible()
     expect(page.locator(".rank-score")).to_have_text("10 тестов")
+    expect(hint).to_have_text("Верные ответы в режиме «Тесты».")
     assert member_requests[-1] == "tests"
     for dark in (True, False):
         page.evaluate("v=>setTheme(v)", dark)
