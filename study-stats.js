@@ -384,6 +384,8 @@ function insertRankMember(container,row,place,metric,batch,photosById){
 }
 const victoryLimit=80;
 const victoryKey=metric=>'pharma-victory-'+metric;
+// Фраза меняется независимо от версии таблицы мест.
+const victoryCacheKey=metric=>'pharma-victory-cache:'+profileServer.url+':'+metric;
 function showVictory(container,metric,phrase,leader){
   const bubble=container.querySelector('.victory');
   bubble.hidden=!phrase && !leader;
@@ -432,7 +434,8 @@ function editVictory(container,metric,phrase){
         if(container.isConnected) loadRanking(container,metric);
         return;
       }
-      if(!profileAuth.remote && !store.set(victoryKey(metric),value)) throw new Error();
+      if(profileAuth.remote) store.set(victoryCacheKey(metric),value);
+      else if(!store.set(victoryKey(metric),value)) throw new Error();
       if(save.isConnected) closeSheet();
       if(container.isConnected && studyOwner()===owner){
         showVictory(container,metric,value,true);
@@ -451,6 +454,8 @@ async function startRanking(container,metric){
   rankAvatarObserver?.disconnect();
   container.rankOwner=studyOwner();
   if(profileAuth.remote){
+    const cachedPhrase=store.get(victoryCacheKey(metric));
+    if(typeof cachedPhrase==='string' && cachedPhrase) showVictory(container,metric,cachedPhrase,false);
     const previous=rankPages.get(metric);
     if(previous && previous.owner===studyOwner()){
       paintRankPage(container,metric,previous,0);
@@ -511,6 +516,12 @@ async function loadRanking(container,metric,offset=0,retryDelay=5000){
         if(version===null) rankVersionAvailable=false;
       }
       if(!container.isConnected || owner!==studyOwner()) return;
+      if(typeof phrase==='string'){
+        const key=victoryCacheKey(metric);
+        if(store.get(key)!==phrase) store.set(key,phrase);
+        // Права редактирования появятся только после проверки текущего лидера.
+        showVictory(container,metric,phrase,false);
+      }
       const previous=container.rankPage;
       if(initial && version && previous?.version===version && previous.owner===owner){
         if(phrase!==null) showVictory(container,metric,phrase,previous.rows[0]?.mine && !!owner);

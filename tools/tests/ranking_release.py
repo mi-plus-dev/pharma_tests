@@ -91,6 +91,7 @@ def ranking(browser, url, legacy):
     member_requests = []
     size = 10
     unavailable = False
+    phrases = {"recipes": "Каждый день понемногу", "tests": "Тесты", "streak": "Серия"}
     photo = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='red'/%3E%3C/svg%3E"
 
     def rpc(route):
@@ -104,7 +105,7 @@ def ranking(browser, url, legacy):
                 return route.fulfill(status=404, json={"code": "PGRST202"})
             if unavailable:
                 return route.fulfill(status=503, json={})
-            return route.fulfill(json={"version": f"{args['metric']}-{size}", "phrase": "Каждый день понемногу"})
+            return route.fulfill(json={"version": f"{args['metric']}-{size}", "phrase": phrases[args["metric"]]})
         if name == "study_ranking_version":
             if legacy:
                 return route.fulfill(status=404, json={"code": "PGRST202"})
@@ -233,6 +234,9 @@ def ranking(browser, url, legacy):
     expect(page.locator(".rank-list .rank-avatar").last).to_have_text("У9")
     expect(page.locator(".rank-list .rank-score")).to_have_count(0)
     if not legacy:
+        expect(page.locator(".victory p")).to_have_text(phrases["recipes"])
+        expect(page.locator(".victory button")).to_have_count(0)
+        phrases["recipes"] = "Новая фраза"
         size = 10
         unavailable = False
         page.evaluate("""() => {
@@ -243,6 +247,7 @@ def ranking(browser, url, legacy):
         expect(page.locator(".rank-name")).to_have_count(10)
         expect(page.locator(".rank-list .rank-score")).to_have_count(7)
         assert page.evaluate("savedLeader===document.activeElement && savedLeader.isConnected")
+        expect(page.locator(".victory p")).to_have_text(phrases["recipes"])
         # v218 saved names on the podium only. Backfill the other names without a ranking change.
         page.evaluate("""async() => {
           const snap=await rankSnapshot('recipes'), db=await openRankDatabase();
