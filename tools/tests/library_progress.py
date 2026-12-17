@@ -370,7 +370,16 @@ def salbutamol_training(browser, url):
       cards.pos=DB.findIndex(d=>d[0]==='Сальбутамол');
       render();
     }""")
-    full(page.locator(".card-study"))
+    card = page.locator(".card-study")
+    expect(card.locator(".card-tag .chip")).to_have_text("Бета-адреномиметики")
+    expect(card.locator("dt")).to_have_text(["Концентрация / форма", "Способ введения",
+                                              "Другие названия", "Показания к применению", "Побочные эффекты"])
+    expect(card.locator("dd")).to_have_text(["0,002 таб.", "внутрь",
+        "Вентолин, Саламол, Сальтос, Сальгим",
+        "Бронхиальная астма, ХОБЛ, Хронический бронхит, Эмфизема лёгких",
+        "Головная боль, Тремор, Учащённое сердцебиение"])
+    expect(card.locator(".ref-forms, .ref-article")).to_have_count(0)
+    expect(card).not_to_contain_text("Аэрозоль")
     info.click()
     full(sheet)
     sheet.get_by_text("Тиреотоксикоз", exact=True).click()

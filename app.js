@@ -1749,7 +1749,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v246';
+const APP_VERSION = 'v247';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -2212,6 +2212,17 @@ function viewSession(){
   </article>`;
 }
 
+function studyCardFacts(d){
+  const details = !MY_SET.has(d) && REFERENCE_DETAILS[d[0]];
+  if(!details) return drugFacts(d, true);
+  // Берём форму и путь введения из задания. Дополнительные формы остаются в справочнике.
+  const rows = [[FIELDS.dose, d[1]], [FIELDS.route, d[2]]];
+  const aliases = INFO[d[0]]?.s;
+  if(aliases) rows.push(['Другие названия', aliases]);
+  rows.push(['Показания к применению', details.indications.join(', ')],
+            ['Побочные эффекты', details.sideEffects.join(', ')]);
+  return `<dl class="facts">${facts(rows)}</dl>`;
+}
 function viewCards(){
   const b = cardSet(cards.block), n = b.items.length;
   if(!n){
@@ -2222,13 +2233,11 @@ function viewCards(){
   cards.pos = Math.min(Math.max(cards.pos, 0), n-1);
   const d = b.items[cards.pos];
   setTop({back: cardsBack==='favorites' ? 'Избранное' : cardsBack==='groupList' ? 'Блоки' : cardsBack==='myGroup' ? myGrpName(curGrp) : 'Карточки', title: cardsBack==='groupList' ? `Блок ${b.num}` : b.title, count:`${cards.pos+1} / ${n}`, progress:(cards.pos+1)/n});
-  const details = !MY_SET.has(d) && REFERENCE_DETAILS[d[0]];
-  const tag = details ? '' : `<div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>`;
+  const tag = `<div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>`;
   const mine = MY_SET.has(d) && MY_ACTIVE.find(m => m.d===d);
   const info = mine
     ? `<dl class="facts">${facts([[FIELDS.dose, d[1]], [FIELDS.route, d[2]]])}</dl><div class="my-prev">${myrxBlank(mine.r)}</div>`
-    : details ? `<p class="ref-alias card-alias">${esc(INFO[d[0]].s)}</p>${referenceForms(d, details)}${referenceFacts(d)}`
-    : drugFacts(d, true);
+    : studyCardFacts(d);
   const hide = !!store.get(CARD_SPOILER_KEY);
   return `${cardSpoilerSetting()}<article class="card card-study" data-swipe>
     ${infoButton(d, true)}

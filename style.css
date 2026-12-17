@@ -377,8 +377,6 @@ div.sheet-text i{font-family:var(--serif);color:var(--green)}
 .ref-drug .fact dd{line-height:1.55}
 .ref-description{margin-top:12px}
 .sheet .ref-drug{margin-bottom:16px}
-.card-study .card-alias{text-align:center;margin:0 0 12px}
-.card-study .ref-forms{margin-bottom:12px}
 .ref-description .facts{margin:0;padding:0;border:0;background:transparent;overflow-wrap:anywhere}
 .ref-description .fact{padding:12px 0}
 .ref-drug .ref-article dt{color:var(--ink);font-size:16px;font-weight:700}
