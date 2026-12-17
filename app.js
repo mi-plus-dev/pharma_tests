@@ -1749,7 +1749,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v250';
+const APP_VERSION = 'v251';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -2051,11 +2051,11 @@ function infoButton(d, study = false){
   const action = study ? `data-act="drug" data-d="${DB_INDEX.get(d)}"` : 'data-act="info"';
   return `<button class="btn-info" type="button" ${action} aria-label="Подробнее о препарате">i</button>`;
 }
-function drugHead(d, {withInfo, counter, masked, favorite, aliases=''} = {}){
+function drugHead(d, {withInfo, counter, masked, favorite} = {}){
   const [name, , , , latin] = d;
   return `<header class="drug${counter ? ' has-count' : ''}${masked ? ' wr-nolatin' : ''}">${counter ? `<span class="drug-count" aria-label="Вопрос ${esc(counter.replace('/',' из '))}">${esc(counter)}</span>` : ''}
     ${favorite ? favoriteButton(d) : ''}
-    <div class="drug-row"><h2 class="drug-name">${esc(name)}</h2>${aliases}${withInfo ? infoButton(d) : ''}</div>
+    <div class="drug-row"><h2 class="drug-name">${esc(name)}</h2>${withInfo ? infoButton(d) : ''}</div>
     ${masked ? '' : `<div class="drug-latin" lang="la">${esc(latin)}</div>`}
   </header>`;
 }
@@ -2227,9 +2227,12 @@ function studyCardFacts(d){
   const details = !MY_SET.has(d) && REFERENCE_DETAILS[d[0]];
   if(!details) return drugFacts(d, true);
   // Берём форму и путь введения из задания. Дополнительные формы остаются в справочнике.
-  const rows = [[FIELDS.dose, d[1]], [FIELDS.route, d[2]]];
-  const mechanism = details.cardMechanism ? facts([['Механизм действия', details.cardMechanism]]) : '';
-  return `<dl class="facts ref-article">${facts(rows)}${referenceIndications(details)}${mechanism}</dl>`;
+  const aliases = INFO[d[0]]?.s;
+  const rows = [['Классификация', details.classification]];
+  if(details.cardMechanism) rows.push(['Механизм действия', details.cardMechanism]);
+  return `${aliases ? `<p class="ref-alias card-alias">${esc(aliases)}</p>` : ''}
+    ${referenceForms(d)}
+    <dl class="facts ref-article">${facts(rows)}${referenceIndications(details)}</dl>`;
 }
 function viewCards(){
   const b = cardSet(cards.block), n = b.items.length;
@@ -2246,16 +2249,15 @@ function viewCards(){
   const info = mine
     ? `<dl class="facts">${facts([[FIELDS.dose, d[1]], [FIELDS.route, d[2]]])}</dl><div class="my-prev">${myrxBlank(mine.r)}</div>`
     : studyCardFacts(d);
-  const aliases = !MY_SET.has(d) && REFERENCE_DETAILS[d[0]] ? referenceAliases(d[0], 'cardAliases') : '';
   const hide = !!store.get(CARD_SPOILER_KEY);
   return `${cardSpoilerSetting()}<article class="card card-study" data-swipe>
     ${infoButton(d, true)}
     ${favoriteButton(d)}
     ${hide ? '' : tag}
-    ${drugHead(d, {masked:hide, aliases:hide ? '' : aliases})}
+    ${drugHead(d, {masked:hide})}
     ${hide ? `<details class="card-spoiler">
       <summary><span class="spoiler-show">Показать сведения</span><span class="spoiler-hide">Скрыть сведения</span></summary>
-      ${tag}${aliases}<div class="drug-latin" lang="la">${esc(d[4])}</div>${info}
+      ${tag}<div class="drug-latin" lang="la">${esc(d[4])}</div>${info}
     </details>` : info}
     <p class="swipe-hint">Смахните карточку, чтобы перейти к соседней</p>
     <div class="actions">
