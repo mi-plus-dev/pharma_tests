@@ -314,6 +314,76 @@ def reference_navigation(browser, url):
     page.close()
 
 
+def salbutamol_training(browser, url):
+    page = open_app(browser, url)
+    page.set_viewport_size({"width": 360, "height": 780})
+    page.set_default_timeout(4000)
+    sheet = page.locator("#sheetRoot .sheet")
+    info = page.locator(".btn-info")
+    def full(article):
+        expect(article.locator(".ref-forms td")).to_have_text(["0,002 таб.", "внутрь", "Аэрозоль", "ингаляционно"])
+        expect(article).to_contain_text("Селективный β₂-адреномиметик прямого действия")
+        expect(article).to_contain_text("расслабляет ГМК")
+        expect(article).not_to_contain_text("Фармакокинетика")
+        assert article.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    for mode in ("semQuiz", "semWrite"):
+        page.evaluate("""m=>{
+          startSemTest(0,m);
+          jumpTo(cur().order.findIndex(d=>d[0]==='Сальбутамол'));
+        }""", mode)
+        expect(page.locator(".drug-name")).to_have_text("Сальбутамол")
+        info.click()
+        expect(sheet.locator("dt")).to_have_text(["Механизм действия", "Показания к применению",
+                                                "Побочные эффекты", "Противопоказания"])
+        expect(sheet).to_contain_text("расслабляет ГМК")
+        if mode == "semWrite":
+            expect(sheet).not_to_contain_text("Salbutamoli")
+            expect(sheet).not_to_contain_text("Вентолин")
+        else:
+            sheet.locator(".ref-alias-more").click()
+            expect(sheet.locator("#refAliases")).to_be_visible()
+        def hidden_answers():
+            text = sheet.inner_text().lower()
+            for word in ("классификация", "адреномиметик", "концентрация", "внутрь", "ингаляц", "ингаляционно", "0,002", "способ введения"):
+                assert word not in text, text
+        hidden_answers()
+        expect(sheet.locator(".ref-term")).to_have_count(8)
+        for i in range(8):
+            term = sheet.locator(".ref-term").nth(i)
+            term.click()
+            expect(sheet.locator(".ref-reason")).to_be_visible()
+            hidden_answers()
+            sheet.locator('[data-act="close"]').click()
+            expect(term).to_be_focused()
+        page.keyboard.press("Escape")
+        page.evaluate("""()=>{
+          const s=cur(), st=s.state[s.pos], d=s.order[s.pos];
+          if(st.typed) Object.assign(st.typed,{latin:d[4],dose:d[1],group:d[3]});
+          else Object.assign(st.sel, choiceRules(d).right);
+          check();
+        }""")
+        info.click()
+        full(sheet)
+        page.keyboard.press("Escape")
+    page.evaluate("""()=>{
+      openBlock('groupCards','all');
+      cards.pos=DB.findIndex(d=>d[0]==='Сальбутамол');
+      render();
+    }""")
+    full(page.locator(".card-study"))
+    info.click()
+    full(sheet)
+    sheet.get_by_text("Тиреотоксикоз", exact=True).click()
+    expect(sheet).to_contain_text("Гормоны щитовидной железы")
+    page.keyboard.press("Escape")
+    full(sheet)
+    page.keyboard.press("Escape")
+    page.evaluate("openDrug(DB_BY_NAME.get('Лабеталол'))")
+    expect(sheet).to_contain_text("Фармакокинетика")
+    assert not page.errors, page.errors
+    page.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url")
@@ -322,6 +392,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with sync_playwright() as pw:
         browser = getattr(pw,args.browser).launch(executable_path=args.executable)
+        salbutamol_training(browser,args.url)
         for count in (501,1000):
             backups(browser,args.url,count)
             print("PASS backup and repeated import",count,flush=True)

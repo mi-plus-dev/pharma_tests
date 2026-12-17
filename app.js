@@ -1749,7 +1749,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v245';
+const APP_VERSION = 'v246';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -1982,7 +1982,7 @@ function referenceAliases(name){
 }
 function setReferenceAliases(open){
   $id('refAliases').hidden = !open;
-  view.querySelector('.ref-alias-more').setAttribute('aria-expanded', String(open));
+  document.querySelector('.ref-alias-more').setAttribute('aria-expanded', String(open));
 }
 function referenceForms(d, details){
   const forms = [[d[1], d[2]], ...(details?.additionalForms || [])];
@@ -1994,14 +1994,17 @@ function referenceForms(d, details){
     ).join('')}</tbody>
   </table>`;
 }
-function referenceFacts(details){
+function referenceFacts(d, {practice=false} = {}){
+  const details = REFERENCE_DETAILS[d[0]];
+  const rows = practice ? [] : [['Классификация',details.classification]];
+  rows.push(['Механизм действия',practice ? details.practiceMechanism : details.mechanism]);
   const list = items => items.map(item => `<li>${esc(item)}</li>`).join('');
   const terms = group => details[group].map(({term}, index) =>
     `<li><button type="button" class="ref-term" aria-haspopup="dialog"
-      data-act="refReason" data-group="${group}" data-index="${index}">${esc(term)}</button></li>`
+      data-act="refReason" data-d="${DB_INDEX.get(d)}" ${practice ? 'data-practice' : ''} data-group="${group}" data-index="${index}">${esc(term)}</button></li>`
   ).join('');
   return `<dl class="facts ref-article">
-    ${facts([['Классификация',details.classification], ['Механизм действия',details.mechanism]])}
+    ${facts(rows)}
     <div class="fact"><dt>Показания к применению</dt><dd><ol>${list(details.indications)}</ol></dd></div>
     <div class="fact"><dt>Побочные эффекты</dt><dd><ul>${list(details.sideEffects)}</ul></dd></div>
     <div class="fact"><dt>Противопоказания</dt><dd>
@@ -2023,7 +2026,7 @@ function viewReferenceDrug(){
     </header>
     ${referenceForms(d, details)}
     <div class="ref-description">
-      ${details ? referenceFacts(details) : drugFacts(d, false, true)}
+      ${details ? referenceFacts(d) : drugFacts(d, false, true)}
     </div>
   </article>`;
 }
@@ -2219,10 +2222,12 @@ function viewCards(){
   cards.pos = Math.min(Math.max(cards.pos, 0), n-1);
   const d = b.items[cards.pos];
   setTop({back: cardsBack==='favorites' ? 'Избранное' : cardsBack==='groupList' ? 'Блоки' : cardsBack==='myGroup' ? myGrpName(curGrp) : 'Карточки', title: cardsBack==='groupList' ? `Блок ${b.num}` : b.title, count:`${cards.pos+1} / ${n}`, progress:(cards.pos+1)/n});
-  const tag = `<div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>`;
+  const details = !MY_SET.has(d) && REFERENCE_DETAILS[d[0]];
+  const tag = details ? '' : `<div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>`;
   const mine = MY_SET.has(d) && MY_ACTIVE.find(m => m.d===d);
   const info = mine
     ? `<dl class="facts">${facts([[FIELDS.dose, d[1]], [FIELDS.route, d[2]]])}</dl><div class="my-prev">${myrxBlank(mine.r)}</div>`
+    : details ? `<p class="ref-alias card-alias">${esc(INFO[d[0]].s)}</p>${referenceForms(d, details)}${referenceFacts(d)}`
     : drugFacts(d, true);
   const hide = !!store.get(CARD_SPOILER_KEY);
   return `${cardSpoilerSetting()}<article class="card card-study" data-swipe>
@@ -3722,7 +3727,7 @@ function render(){ kbBarHide(); draw(); syncHistory(); }
 const canAnimate = () => !!view.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ===================== Нижнее окно: сведения и подтверждения ===================== */
 const sheetRoot = $id('sheetRoot');
-let sheetOpener = null, onConfirm = null;
+let sheetOpener = null, onConfirm = null, parentArticle = null;
 // Пока открыто окно или идёт обучение, остальная страница недоступна ни касанием, ни клавишей Tab, ни скринридеру
 const inertState = {sheet:false, tour:false};
 function setInert(key, on){
@@ -3743,6 +3748,17 @@ function openSheet(inner, {centered = false} = {}){
 function closeSheet(silent){
   if(!sheetRoot.childElementCount) return false;
   kbBarHide();
+  if(parentArticle){
+    const {overlay, opener, term, scroll} = parentArticle;
+    parentArticle = null;
+    if(!silent){
+      sheetRoot.replaceChildren(overlay);
+      sheetOpener = opener;
+      overlay.querySelector('.sheet').scrollTop = scroll;
+      term.focus({preventScroll:true});
+      return true;
+    }
+  }
   sheetRoot.innerHTML = '';
   onConfirm = null;
   document.body.classList.remove('is-locked');
@@ -3787,17 +3803,30 @@ const CLOSE_BTN = '<button class="btn btn-secondary btn-block" type="button" dat
   sheetRoot.addEventListener('pointercancel', e => finish(e, true));
 })();
 const sheetHead = (d, hideLatin) => `<header class="drug"><h2 class="drug-name" id="sheetTitle">${esc(d[0])}</h2>${hideLatin ? '' : `<div class="drug-latin" lang="la">${esc(d[4])}</div>`}</header>`;
-// Подсказка «i» во время вопроса: только сведения о препарате, без ответов
+function openReferenceSheet(d, practice=false, hideNames=false){
+  const details = REFERENCE_DETAILS[d[0]];
+  openSheet(`<article class="ref-drug">
+    <header class="drug">
+      <h2 class="drug-name" id="sheetTitle">${esc(d[0])}</h2>
+      ${hideNames ? '' : referenceAliases(d[0]) + `<div class="drug-latin" lang="la">${esc(d[4])}</div>`}
+    </header>
+    ${practice ? '' : referenceForms(d, details)}
+    <div class="ref-description">${referenceFacts(d, {practice})}</div>
+  </article>${CLOSE_BTN}`);
+}
+// До проверки не показываем ответы даже в пояснениях к противопоказаниям.
 function openInfo(){
   const S = cur();
   if(!S || S.pos>=S.order.length || !INFO[S.order[S.pos][0]]) return;
   const d = S.order[S.pos];
   const hide = SESSION[S.mode].kind==='write' && !S.state[S.pos].checked;   // «Впиши сам»: латынь и синонимы пока скрыты
+  if(!MY_SET.has(d) && REFERENCE_DETAILS[d[0]]) return openReferenceSheet(d, !S.state[S.pos].checked, hide);
   openSheet(sheetHead(d, hide) + drugFacts(d, false, hide) + CLOSE_BTN);
 }
 // Полная карточка препарата — из итогов и списка ошибок
 function openDrug(d){
   if(!d) return;
+  if(!MY_SET.has(d) && REFERENCE_DETAILS[d[0]]) return openReferenceSheet(d);
   openSheet(`<div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>` + sheetHead(d) + drugFacts(d, true) + CLOSE_BTN);
 }
 function askConfirm(title, text, ok, fn){
@@ -3895,7 +3924,12 @@ const ACTIONS = {
   refAliases: () => setReferenceAliases($id('refAliases').hidden),
   refReason: el => {
     const {group, index} = el.dataset;
-    const {term, reason} = REFERENCE_DETAILS[referenceDrug[0]][group][index];
+    const item = REFERENCE_DETAILS[DB[+el.dataset.d][0]][group][index];
+    const {term} = item;
+    const reason = el.hasAttribute('data-practice') && item.practiceReason || item.reason;
+    if(sheetRoot.contains(el)){
+      parentArticle = {overlay:sheetRoot.firstElementChild, opener:sheetOpener, term:el, scroll:el.closest('.sheet').scrollTop};
+    }
     openSheet(`<h2 class="sheet-title ref-reason-title" id="sheetTitle">${esc(term)}</h2>
       <p class="ref-reason">${esc(reason)}</p>${CLOSE_BTN}`, {centered:true});
   },
@@ -4139,7 +4173,7 @@ const ACTIONS = {
   resetSection: el => askResetSection(el.dataset.sec)
 };
 document.addEventListener('click', e => {
-  if(mode==='refDrug' && $id('refAliases')?.hidden===false && !e.target.closest('.ref-alias, .ref-alias-tip')){
+  if($id('refAliases')?.hidden===false && !e.target.closest('.ref-alias, .ref-alias-tip')){
     setReferenceAliases(false);
   }
   const el = e.target.closest('[data-act]');
@@ -4307,7 +4341,7 @@ document.addEventListener('keydown', e => {
   }
   if(e.key==='Escape' && $id('refAliases')?.hidden===false){
     setReferenceAliases(false);
-    view.querySelector('.ref-alias-more').focus({preventScroll:true});
+    document.querySelector('.ref-alias-more').focus({preventScroll:true});
     return;
   }
   const t = e.target, field = t.dataset && t.dataset.field;
