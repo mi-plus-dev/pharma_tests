@@ -324,6 +324,7 @@ def salbutamol_training(browser, url):
         expect(article.locator(".ref-forms td")).to_have_text(["0,002 таб.", "внутрь", "Аэрозоль", "ингаляционно"])
         expect(article).to_contain_text("Селективный β₂-адреномиметик прямого действия")
         expect(article).to_contain_text("расслабляет ГМК")
+        expect(article).to_contain_text("Побочные эффекты")
         expect(article).not_to_contain_text("Фармакокинетика")
         assert article.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
     for mode in ("semQuiz", "semWrite"):
@@ -372,16 +373,24 @@ def salbutamol_training(browser, url):
     }""")
     card = page.locator(".card-study")
     expect(card.locator(".card-tag .chip")).to_have_text("Бета-адреномиметики")
+    expect(card.locator(".drug-row .ref-alias")).to_have_text("(Вентолин и т.д.)")
+    card.locator(".ref-alias-more").click()
+    expect(card.locator("#cardAliases")).to_have_text("Саламол, Сальтос, Сальгим")
+    expect(card.locator("#cardAliases")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(card.locator("#cardAliases")).to_be_hidden()
     expect(card.locator("dt")).to_have_text(["Концентрация / форма", "Способ введения",
-                                              "Другие названия", "Показания к применению", "Побочные эффекты"])
+                                               "Показания к применению", "Механизм действия"])
     expect(card.locator("dd")).to_have_text(["0,002 таб.", "внутрь",
-        "Вентолин, Саламол, Сальтос, Сальгим",
         "Бронхиальная астма, ХОБЛ, Хронический бронхит, Эмфизема лёгких",
-        "Головная боль, Тремор, Учащённое сердцебиение"])
+        "Стимулирует β₂-адренорецепторы, расслабляет гладкую мускулатуру бронхов и расширяет их просвет."])
     expect(card.locator(".ref-forms, .ref-article")).to_have_count(0)
     expect(card).not_to_contain_text("Аэрозоль")
     info.click()
     full(sheet)
+    sheet.locator(".ref-alias-more").click()
+    expect(sheet.locator("#refAliases")).to_be_visible()
+    expect(card.locator("#cardAliases")).to_be_hidden()
     sheet.get_by_text("Тиреотоксикоз", exact=True).click()
     expect(sheet).to_contain_text("Гормоны щитовидной железы")
     page.keyboard.press("Escape")

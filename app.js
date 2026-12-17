@@ -1749,7 +1749,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v247';
+const APP_VERSION = 'v248';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -1972,17 +1972,25 @@ function restoreReferenceScroll(){
     if(mode==='reference') scrollTo({top:referenceScroll, behavior:'instant'});
   });
 }
-function referenceAliases(name){
+function referenceAliases(name, id='refAliases'){
   const [first, ...others] = (INFO[name]?.s || '').split(',').map(s => s.trim()).filter(Boolean);
   if(!first) return '';
   if(!others.length) return `<span class="ref-alias">(${esc(first)})</span>`;
   return `<span class="ref-alias">(${esc(first)} <button type="button" class="ref-alias-more"
-    data-act="refAliases" aria-expanded="false" aria-controls="refAliases" aria-label="И т.д. — другие названия">и т.д.</button>)</span>
-    <div id="refAliases" class="ref-alias-tip" hidden>${esc(others.join(', '))}</div>`;
+    data-act="refAliases" aria-expanded="false" aria-controls="${id}" aria-label="И т.д. — другие названия">и т.д.</button>)</span>
+    <div id="${id}" class="ref-alias-tip" hidden>${esc(others.join(', '))}</div>`;
 }
-function setReferenceAliases(open){
-  $id('refAliases').hidden = !open;
-  document.querySelector('.ref-alias-more').setAttribute('aria-expanded', String(open));
+function toggleReferenceAliases(button){
+  const tip = $id(button.getAttribute('aria-controls'));
+  tip.hidden = !tip.hidden;
+  button.setAttribute('aria-expanded', String(!tip.hidden));
+}
+function closeReferenceAliases(restoreFocus=false){
+  const button = document.querySelector('.ref-alias-more[aria-expanded="true"]');
+  if(!button) return false;
+  toggleReferenceAliases(button);
+  if(restoreFocus) button.focus({preventScroll:true});
+  return true;
 }
 function referenceForms(d, details){
   const forms = [[d[1], d[2]], ...(details?.additionalForms || [])];
@@ -2040,11 +2048,11 @@ function infoButton(d, study = false){
   const action = study ? `data-act="drug" data-d="${DB_INDEX.get(d)}"` : 'data-act="info"';
   return `<button class="btn-info" type="button" ${action} aria-label="Подробнее о препарате">i</button>`;
 }
-function drugHead(d, {withInfo, counter, masked, favorite} = {}){
+function drugHead(d, {withInfo, counter, masked, favorite, aliases=''} = {}){
   const [name, , , , latin] = d;
   return `<header class="drug${counter ? ' has-count' : ''}${masked ? ' wr-nolatin' : ''}">${counter ? `<span class="drug-count" aria-label="Вопрос ${esc(counter.replace('/',' из '))}">${esc(counter)}</span>` : ''}
     ${favorite ? favoriteButton(d) : ''}
-    <div class="drug-row"><h2 class="drug-name">${esc(name)}</h2>${withInfo ? infoButton(d) : ''}</div>
+    <div class="drug-row"><h2 class="drug-name">${esc(name)}</h2>${aliases}${withInfo ? infoButton(d) : ''}</div>
     ${masked ? '' : `<div class="drug-latin" lang="la">${esc(latin)}</div>`}
   </header>`;
 }
@@ -2217,10 +2225,8 @@ function studyCardFacts(d){
   if(!details) return drugFacts(d, true);
   // Берём форму и путь введения из задания. Дополнительные формы остаются в справочнике.
   const rows = [[FIELDS.dose, d[1]], [FIELDS.route, d[2]]];
-  const aliases = INFO[d[0]]?.s;
-  if(aliases) rows.push(['Другие названия', aliases]);
-  rows.push(['Показания к применению', details.indications.join(', ')],
-            ['Побочные эффекты', details.sideEffects.join(', ')]);
+  rows.push(['Показания к применению', details.indications.join(', ')]);
+  if(details.cardMechanism) rows.push(['Механизм действия', details.cardMechanism]);
   return `<dl class="facts">${facts(rows)}</dl>`;
 }
 function viewCards(){
@@ -2238,15 +2244,16 @@ function viewCards(){
   const info = mine
     ? `<dl class="facts">${facts([[FIELDS.dose, d[1]], [FIELDS.route, d[2]]])}</dl><div class="my-prev">${myrxBlank(mine.r)}</div>`
     : studyCardFacts(d);
+  const aliases = !MY_SET.has(d) && REFERENCE_DETAILS[d[0]] ? referenceAliases(d[0], 'cardAliases') : '';
   const hide = !!store.get(CARD_SPOILER_KEY);
   return `${cardSpoilerSetting()}<article class="card card-study" data-swipe>
     ${infoButton(d, true)}
     ${favoriteButton(d)}
     ${hide ? '' : tag}
-    ${drugHead(d, {masked:hide})}
+    ${drugHead(d, {masked:hide, aliases:hide ? '' : aliases})}
     ${hide ? `<details class="card-spoiler">
       <summary><span class="spoiler-show">Показать сведения</span><span class="spoiler-hide">Скрыть сведения</span></summary>
-      ${tag}<div class="drug-latin" lang="la">${esc(d[4])}</div>${info}
+      ${tag}${aliases}<div class="drug-latin" lang="la">${esc(d[4])}</div>${info}
     </details>` : info}
     <p class="swipe-hint">Смахните карточку, чтобы перейти к соседней</p>
     <div class="actions">
@@ -3930,7 +3937,7 @@ const ACTIONS = {
     if(!saved) announce('Не удалось сохранить настройку.');
   },
   drug: el => openDrug(DB[+el.dataset.d]),
-  refAliases: () => setReferenceAliases($id('refAliases').hidden),
+  refAliases: toggleReferenceAliases,
   refReason: el => {
     const {group, index} = el.dataset;
     const item = REFERENCE_DETAILS[DB[+el.dataset.d][0]][group][index];
@@ -4182,9 +4189,7 @@ const ACTIONS = {
   resetSection: el => askResetSection(el.dataset.sec)
 };
 document.addEventListener('click', e => {
-  if($id('refAliases')?.hidden===false && !e.target.closest('.ref-alias, .ref-alias-tip')){
-    setReferenceAliases(false);
-  }
+  if(!e.target.closest('.ref-alias, .ref-alias-tip')) closeReferenceAliases();
   const el = e.target.closest('[data-act]');
   if(!el || el.disabled) return;
   const act = el.dataset.act, fn = ACTIONS[act];
@@ -4348,11 +4353,7 @@ document.addEventListener('keydown', e => {
       return;
     }
   }
-  if(e.key==='Escape' && $id('refAliases')?.hidden===false){
-    setReferenceAliases(false);
-    document.querySelector('.ref-alias-more').focus({preventScroll:true});
-    return;
-  }
+  if(e.key==='Escape' && closeReferenceAliases(true)) return;
   const t = e.target, field = t.dataset && t.dataset.field;
   if(e.key==='Escape'){
     if(!closeSheet() && field) t.blur();
