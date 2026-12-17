@@ -381,10 +381,12 @@ def salbutamol_training(browser, url):
     expect(card.locator("#cardAliases")).to_be_hidden()
     expect(card.locator("dt")).to_have_text(["Концентрация / форма", "Способ введения",
                                                "Показания к применению", "Механизм действия"])
-    expect(card.locator("dd")).to_have_text(["0,002 таб.", "внутрь",
-        "Бронхиальная астма, ХОБЛ, Хронический бронхит, Эмфизема лёгких",
+    indications = card.locator("dd ol > li")
+    expect(indications).to_have_text(["Бронхиальная астма", "ХОБЛ", "Хронический бронхит", "Эмфизема лёгких"])
+    expect(indications.first).to_have_css("list-style-type", "decimal")
+    expect(card.locator("dd:not(:has(ol))")).to_have_text(["0,002 таб.", "внутрь",
         "Стимулирует β₂-адренорецепторы, расслабляет гладкую мускулатуру бронхов и расширяет их просвет."])
-    expect(card.locator(".ref-forms, .ref-article")).to_have_count(0)
+    expect(card.locator(".ref-forms, .ref-terms")).to_have_count(0)
     expect(card).not_to_contain_text("Аэрозоль")
     info.click()
     full(sheet)

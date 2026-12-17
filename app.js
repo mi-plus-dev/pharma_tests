@@ -1749,7 +1749,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v249';
+const APP_VERSION = 'v250';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -2002,19 +2002,22 @@ function referenceForms(d, details){
     ).join('')}</tbody>
   </table>`;
 }
+const referenceListItems = items => items.map(item => `<li>${esc(item)}</li>`).join('');
+function referenceIndications(details){
+  return `<div class="fact"><dt>Показания к применению</dt><dd><ol>${referenceListItems(details.indications)}</ol></dd></div>`;
+}
 function referenceFacts(d, {practice=false} = {}){
   const details = REFERENCE_DETAILS[d[0]];
   const rows = practice ? [] : [['Классификация',details.classification]];
   rows.push(['Механизм действия',practice ? details.practiceMechanism : details.mechanism]);
-  const list = items => items.map(item => `<li>${esc(item)}</li>`).join('');
   const terms = group => details[group].map(({term}, index) =>
     `<li><button type="button" class="ref-term" aria-haspopup="dialog"
       data-act="refReason" data-d="${DB_INDEX.get(d)}" ${practice ? 'data-practice' : ''} data-group="${group}" data-index="${index}">${esc(term)}</button></li>`
   ).join('');
   return `<dl class="facts ref-article">
     ${facts(rows)}
-    <div class="fact"><dt>Показания к применению</dt><dd><ol>${list(details.indications)}</ol></dd></div>
-    <div class="fact"><dt>Побочные эффекты</dt><dd><ul>${list(details.sideEffects)}</ul></dd></div>
+    ${referenceIndications(details)}
+    <div class="fact"><dt>Побочные эффекты</dt><dd><ul>${referenceListItems(details.sideEffects)}</ul></dd></div>
     <div class="fact"><dt>Противопоказания</dt><dd>
       <ul class="ref-terms">${terms('contraindications')}</ul>
       <h2>С осторожностью</h2>
@@ -2225,9 +2228,8 @@ function studyCardFacts(d){
   if(!details) return drugFacts(d, true);
   // Берём форму и путь введения из задания. Дополнительные формы остаются в справочнике.
   const rows = [[FIELDS.dose, d[1]], [FIELDS.route, d[2]]];
-  rows.push(['Показания к применению', details.indications.join(', ')]);
-  if(details.cardMechanism) rows.push(['Механизм действия', details.cardMechanism]);
-  return `<dl class="facts">${facts(rows)}</dl>`;
+  const mechanism = details.cardMechanism ? facts([['Механизм действия', details.cardMechanism]]) : '';
+  return `<dl class="facts ref-article">${facts(rows)}${referenceIndications(details)}${mechanism}</dl>`;
 }
 function viewCards(){
   const b = cardSet(cards.block), n = b.items.length;
