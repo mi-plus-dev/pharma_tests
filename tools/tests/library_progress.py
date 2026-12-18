@@ -385,6 +385,7 @@ def salbutamol_training(browser, url):
         "Стимулирует β₂-адренорецепторы, расслабляет гладкую мускулатуру бронхов и расширяет их просвет."])
     expect(card.locator(".ref-terms")).to_have_count(0)
     expect(card).not_to_contain_text("Аэрозоль")
+    expect(card.locator(".facts + .blank")).to_contain_text("Salbutamoli")
     info.click()
     full(sheet)
     sheet.locator(".ref-alias-more").click()
@@ -394,6 +395,26 @@ def salbutamol_training(browser, url):
     page.keyboard.press("Escape")
     full(sheet)
     page.keyboard.press("Escape")
+    page.evaluate("""() => {
+      cards.pos=DB.findIndex(d=>d[0]==='Метопролол');
+      render();
+    }""")
+    expect(card.locator(".blank")).to_have_count(1)
+    expect(card.locator(".blank")).to_contain_text("Metoprololi 0,1")
+    page.locator(".card-spoiler-setting").click()
+    expect(card.locator(".blank")).to_be_hidden()
+    card.locator("summary").click()
+    expect(card.locator(".blank")).to_be_visible()
+    expect(card.locator(".blank")).to_contain_text("Metoprololi 0,1")
+    assert page.evaluate("""() => DB.slice(0,BASE_LEN).every((d,i)=>{
+      cards.pos=i;
+      const template=document.createElement('template');
+      template.innerHTML=viewCards();
+      const blanks=template.content.querySelectorAll('.card-study .blank');
+      const expected=document.createElement('template');
+      expected.innerHTML=recipeBlank(RX_DATA[d[0]],{abbreviate:true});
+      return blanks.length===1 && blanks[0].isEqualNode(expected.content.firstElementChild);
+    })""")
     page.evaluate("openDrug(DB_BY_NAME.get('Лабеталол'))")
     expect(sheet).to_contain_text("Фармакокинетика")
     assert not page.errors, page.errors

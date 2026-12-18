@@ -1749,7 +1749,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v251';
+const APP_VERSION = 'v252';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -2138,13 +2138,16 @@ function doseUnitNote(typed){
   const g = (n / (micro ? 1e6 : 1e3)).toFixed(12).replace(/0+$/, '').replace(/\.$/, '');   // без «5e-7»
   return `В пересчёте на граммы: ${m[1]} ${m[2]} = ${g.replace('.', ',')} г`;
 }
+function trainingRecipe(d, mine){
+  if(mine) return myrxBlank(mine.r);
+  return recipeBlank(RX_DATA[d[0]] || rxBuild(d).lines, {abbreviate:true});
+}
 function viewWriteBack(d, st, counter, actions){
   const mine = MY_SET.has(d) && MY_ACTIVE.find(m => m.d===d);
-  const rxLines = mine ? myrxLines(mine.r) : (RX_DATA[d[0]] || rxBuild(d).lines);   // свои рецепты — с экранированием
   return `<article class="card wr-back" data-swipe>
     ${st.v < 3 ? `<div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>` : ''}
     ${drugHead(d, {withInfo:true, counter, favorite:true})}
-    ${recipeBlank(rxLines, {abbreviate:true})}
+    ${trainingRecipe(d, mine)}
     ${wrComparison(d, st)}
     ${actions}
   </article>`;
@@ -2248,7 +2251,7 @@ function viewCards(){
   const mine = MY_SET.has(d) && MY_ACTIVE.find(m => m.d===d);
   const info = mine
     ? `<dl class="facts">${facts([[FIELDS.dose, d[1]], [FIELDS.route, d[2]]])}</dl><div class="my-prev">${myrxBlank(mine.r)}</div>`
-    : studyCardFacts(d);
+    : studyCardFacts(d) + trainingRecipe(d, mine);
   const hide = !!store.get(CARD_SPOILER_KEY);
   return `${cardSpoilerSetting()}<article class="card card-study" data-swipe>
     ${infoButton(d, true)}
