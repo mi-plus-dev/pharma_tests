@@ -375,8 +375,8 @@ def salbutamol_training(browser, url):
     expect(card.locator(".card-tag .chip")).to_have_text("Бета-адреномиметики")
     expect(card.locator(".drug-latin")).to_have_text("Salbutamoli")
     expect(card.locator(".card-alias")).to_have_text("Вентолин, Саламол, Сальтос, Сальгим")
-    expect(card.locator(".ref-forms th")).to_have_text(["Концентрация / форма", "Способ введения"])
-    expect(card.locator(".ref-forms td")).to_have_text(["0,002 таб.", "внутрь"])
+    expect(card.locator(".ref-forms")).to_have_count(0)
+    expect(card.locator(".card-alias + .blank + .facts")).to_have_count(1)
     expect(card.locator("dt")).to_have_text(["Классификация", "Механизм действия", "Показания к применению"])
     indications = card.locator("dd ol > li")
     expect(indications).to_have_text(["Бронхиальная астма", "ХОБЛ", "Хронический бронхит", "Эмфизема лёгких"])
@@ -385,7 +385,7 @@ def salbutamol_training(browser, url):
         "Стимулирует β₂-адренорецепторы, расслабляет гладкую мускулатуру бронхов и расширяет их просвет."])
     expect(card.locator(".ref-terms")).to_have_count(0)
     expect(card).not_to_contain_text("Аэрозоль")
-    expect(card.locator(".facts + .blank")).to_contain_text("Salbutamoli 0,002")
+    expect(card.locator(".card-alias + .blank")).to_contain_text("Salbutamoli 0,002")
     expect(card.locator(".blank")).to_contain_text("Da tales doses numero 30")
     expect(card.locator(".blank .gap")).to_have_count(0)
     info.click()
@@ -415,7 +415,11 @@ def salbutamol_training(browser, url):
       const blanks=template.content.querySelectorAll('.card-study .blank');
       const expected=document.createElement('template');
       expected.innerHTML=recipeBlank(RX_DATA[d[0]],{abbreviate:true});
-      return blanks.length===1 && blanks[0].isEqualNode(expected.content.firstElementChild);
+      const labels = [...template.content.querySelectorAll('dt')].map(el=>el.textContent);
+      return !labels.includes(FIELDS.dose) && !labels.includes(FIELDS.route) &&
+        !template.content.querySelector('.ref-forms') && blanks.length===1 &&
+        blanks[0].nextElementSibling?.matches('.facts') &&
+        blanks[0].isEqualNode(expected.content.firstElementChild);
     })""")
     page.evaluate("openDrug(DB_BY_NAME.get('Лабеталол'))")
     expect(sheet).to_contain_text("Фармакокинетика")

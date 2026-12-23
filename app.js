@@ -1748,7 +1748,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v253';
+const APP_VERSION = 'v254';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -2226,14 +2226,16 @@ function viewSession(){
 }
 
 function studyCardFacts(d){
-  const details = !MY_SET.has(d) && REFERENCE_DETAILS[d[0]];
-  if(!details) return drugFacts(d, true);
-  // Берём форму и путь введения из задания. Дополнительные формы остаются в справочнике.
+  const mine = MY_SET.has(d) && MY_ACTIVE.find(m => m.d===d);
+  const recipe = trainingRecipe(d, mine);
+  if(mine) return `<div class="my-prev">${recipe}</div>`;
+  const details = REFERENCE_DETAILS[d[0]];
+  if(!details) return recipe + drugFacts(d, false);
   const aliases = INFO[d[0]]?.s;
   const rows = [['Классификация', details.classification]];
   if(details.cardMechanism) rows.push(['Механизм действия', details.cardMechanism]);
   return `${aliases ? `<p class="ref-alias card-alias">${esc(aliases)}</p>` : ''}
-    ${referenceForms(d)}
+    ${recipe}
     <dl class="facts ref-article">${facts(rows)}${referenceIndications(details)}</dl>`;
 }
 function viewCards(){
@@ -2247,10 +2249,7 @@ function viewCards(){
   const d = b.items[cards.pos];
   setTop({back: cardsBack==='favorites' ? 'Избранное' : cardsBack==='groupList' ? 'Блоки' : cardsBack==='myGroup' ? myGrpName(curGrp) : 'Карточки', title: cardsBack==='groupList' ? `Блок ${b.num}` : b.title, count:`${cards.pos+1} / ${n}`, progress:(cards.pos+1)/n});
   const tag = `<div class="card-tag"><span class="chip">${esc(grpText(d))}</span></div>`;
-  const mine = MY_SET.has(d) && MY_ACTIVE.find(m => m.d===d);
-  const info = mine
-    ? `<dl class="facts">${facts([[FIELDS.dose, d[1]], [FIELDS.route, d[2]]])}</dl><div class="my-prev">${myrxBlank(mine.r)}</div>`
-    : studyCardFacts(d) + trainingRecipe(d, mine);
+  const info = studyCardFacts(d);
   const hide = !!store.get(CARD_SPOILER_KEY);
   return `${cardSpoilerSetting()}<article class="card card-study" data-swipe>
     ${infoButton(d, true)}
