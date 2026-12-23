@@ -1748,7 +1748,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v254';
+const APP_VERSION = 'v255';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -2230,13 +2230,12 @@ function studyCardFacts(d){
   const recipe = trainingRecipe(d, mine);
   if(mine) return `<div class="my-prev">${recipe}</div>`;
   const details = REFERENCE_DETAILS[d[0]];
-  if(!details) return recipe + drugFacts(d, false);
   const aliases = INFO[d[0]]?.s;
+  const names = aliases ? `<p class="ref-alias card-alias">${esc(aliases)}</p>` : '';
+  if(!details) return names + recipe + drugFacts(d, false, true);
   const rows = [['Классификация', details.classification]];
   if(details.cardMechanism) rows.push(['Механизм действия', details.cardMechanism]);
-  return `${aliases ? `<p class="ref-alias card-alias">${esc(aliases)}</p>` : ''}
-    ${recipe}
-    <dl class="facts ref-article">${facts(rows)}${referenceIndications(details)}</dl>`;
+  return `${names}${recipe}<dl class="facts ref-article">${facts(rows)}${referenceIndications(details)}</dl>`;
 }
 function viewCards(){
   const b = cardSet(cards.block), n = b.items.length;

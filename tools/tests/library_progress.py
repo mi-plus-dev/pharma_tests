@@ -416,7 +416,12 @@ def salbutamol_training(browser, url):
       const expected=document.createElement('template');
       expected.innerHTML=recipeBlank(RX_DATA[d[0]],{abbreviate:true});
       const labels = [...template.content.querySelectorAll('dt')].map(el=>el.textContent);
-      return !labels.includes(FIELDS.dose) && !labels.includes(FIELDS.route) &&
+      const aliases = INFO[d[0]]?.s;
+      const names = template.content.querySelectorAll('.card-alias');
+      const positioned = aliases ? names.length===1 && names[0].textContent===aliases &&
+        names[0].previousElementSibling?.matches('.drug-latin') && names[0].nextElementSibling===blanks[0]
+        : names.length===0;
+      return positioned && !labels.includes('Другие названия') && !labels.includes(FIELDS.dose) && !labels.includes(FIELDS.route) &&
         !template.content.querySelector('.ref-forms') && blanks.length===1 &&
         blanks[0].nextElementSibling?.matches('.facts') &&
         blanks[0].isEqualNode(expected.content.firstElementChild);
