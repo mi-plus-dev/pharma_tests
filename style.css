@@ -387,7 +387,8 @@ div.sheet-text i{font-family:var(--serif);color:var(--green)}
 .ref-article li::marker{color:var(--accent);font-weight:600}
 .ref-article h2{margin:14px 0 2px;color:var(--muted);font:600 14px/1.5 var(--sans)}
 .ref-article .ref-terms{padding:0;list-style:none}
-.ref-terms li{text-wrap:pretty}
+.ref-terms li{position:relative;padding-inline-start:1em;text-wrap:pretty}
+.ref-terms li::before{content:"-";position:absolute;inset-inline-start:0;color:var(--accent);font-weight:600}
 .ref-terms li+li{margin-top:5px}
 .ref-term{min-height:24px}
 .ref-term:active{color:var(--ink)}
