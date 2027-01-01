@@ -377,6 +377,7 @@ div.sheet-text i{font-family:var(--serif);color:var(--green)}
 }
 .ref-drug .fact dt{margin-bottom:5px;font-size:13px}
 .ref-drug .fact dd{line-height:1.55}
+.ref-drug .ref-article dd:not(:has(ul,ol)){white-space:pre-line}
 .ref-description{margin-top:12px}
 .sheet .ref-drug{margin-bottom:16px}
 .ref-description .facts{margin:0;padding:0;border:0;background:transparent;overflow-wrap:anywhere}

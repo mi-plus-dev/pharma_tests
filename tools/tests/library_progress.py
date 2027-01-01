@@ -322,9 +322,9 @@ def salbutamol_training(browser, url):
     info = page.locator(".btn-info")
     def full(article):
         expect(article.locator(".ref-forms td")).to_have_text(["0,002 таб.", "внутрь", "Аэрозоль", "ингаляционно"])
-        expect(article).to_contain_text("Селективный β₂-адреномиметик прямого действия")
-        expect(article).to_contain_text("расслабляет ГМК")
-        expect(article).to_contain_text("Побочные эффекты")
+        expect(article).to_contain_text("Селективный β₂-адреномиметик короткого действия")
+        expect(article).to_contain_text("активация протеинкиназы А")
+        expect(article.locator("ul:not(.ref-terms) li")).to_have_text(["Гипокалиемия", "Тремор", "Тахикардия", "Снижение диастолического давления"])
         expect(article).not_to_contain_text("Фармакокинетика")
         assert article.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
     for mode in ("semQuiz", "semWrite"):
@@ -336,7 +336,7 @@ def salbutamol_training(browser, url):
         info.click()
         expect(sheet.locator("dt")).to_have_text(["Механизм действия", "Показания к применению",
                                                 "Побочные эффекты", "Противопоказания"])
-        expect(sheet).to_contain_text("расслабляет ГМК")
+        expect(sheet).to_contain_text("активация протеинкиназы А")
         if mode == "semWrite":
             expect(sheet).not_to_contain_text("Salbutamoli")
             expect(sheet).not_to_contain_text("Вентолин")
@@ -381,8 +381,8 @@ def salbutamol_training(browser, url):
     indications = card.locator("dd ol > li")
     expect(indications).to_have_text(["Бронхиальная астма", "ХОБЛ", "Хронический бронхит", "Эмфизема лёгких"])
     expect(indications.first).to_have_css("list-style-type", "decimal")
-    expect(card.locator("dd:not(:has(ol))")).to_have_text(["Селективный β₂-адреномиметик прямого действия",
-        "Стимулирует β₂-адренорецепторы, расслабляет гладкую мускулатуру бронхов и расширяет их просвет."])
+    expect(card.locator("dd:not(:has(ol))")).to_have_text(["Селективный β₂-адреномиметик короткого действия",
+        "Стимулирует β₂-адренорецепторы и повышает уровень цАМФ в гладких мышцах бронхов. Мышцы расслабляются, и просвет бронхов расширяется."])
     expect(card.locator(".ref-terms")).to_have_count(0)
     expect(card).not_to_contain_text("Аэрозоль")
     expect(card.locator(".card-alias + .blank")).to_contain_text("Salbutamoli 0,002")
@@ -396,6 +396,20 @@ def salbutamol_training(browser, url):
     expect(sheet).to_contain_text("Гормоны щитовидной железы")
     page.keyboard.press("Escape")
     full(sheet)
+    page.keyboard.press("Escape")
+    page.evaluate("() => {cards.pos=DB.findIndex(d=>d[0]==='Добутамин');render()}")
+    expect(card.locator(".blank")).to_contain_text("Dobutamini 0,25")
+    expect(card.locator(".blank")).to_contain_text("D. t. d. N. 5")
+    expect(card.locator(".blank")).to_contain_text("Вводить внутривенно капельно.")
+    expect(card.locator(".ref-terms")).to_have_count(0)
+    expect(card.locator("ol li")).to_have_text(["Кардиогенный шок", "Острая декомпенсация хронической сердечной недостаточности"])
+    info.click()
+    expect(sheet.locator(".ref-forms td")).to_have_text(["Порошок 0,25 г во флаконах № 5", "внутривенно капельно"])
+    expect(sheet.locator(".ref-term")).to_have_count(14)
+    expect(sheet.locator("ol")).not_to_contain_text("инфаркт")
+    sheet.get_by_text("Недавний инфаркт миокарда", exact=True).click()
+    expect(sheet.locator(".ref-reason")).to_contain_text("нагрузочной пробе")
+    page.keyboard.press("Escape")
     page.keyboard.press("Escape")
     page.evaluate("""() => {
       cards.pos=DB.findIndex(d=>d[0]==='Метопролол');
