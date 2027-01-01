@@ -295,6 +295,12 @@ def reference_navigation(browser, url):
     expect(page.locator(".ref-drug-group")).to_have_count(0)
     expect(page.locator(".ref-drug")).not_to_contain_text("О препарате")
     expect(page.locator(".ref-description dt").first).to_have_text("Классификация")
+    page.locator(".class-link").click()
+    expect(page.locator(".class-tree .selected text")).to_have_text(["Адреномиметики", "β-адреномиметики", "β₂", "Короткого действия"])
+    expect(page.locator(".class-tree .leaf text")).to_have_text("Сальбутамол")
+    page.locator(".tree-zoom").click()
+    expect(page.locator(".tree-zoom")).to_have_attribute("aria-pressed", "true")
+    page.keyboard.press("Escape")
     expect(page.locator(".ref-forms tbody tr")).to_have_count(2)
     expect(page.locator(".ref-forms tbody tr").last.locator("td")).to_have_text(["Аэрозоль", "ингаляционно"])
     expect(page.locator(".ref-forms td").first).to_have_css("border-top-width", "1px")
@@ -348,6 +354,7 @@ def salbutamol_training(browser, url):
             for word in ("классификация", "адреномиметик", "концентрация", "внутрь", "ингаляц", "ингаляционно", "0,002", "способ введения"):
                 assert word not in text, text
         hidden_answers()
+        expect(sheet.locator(".class-link")).to_have_count(0)
         expect(sheet.locator(".ref-term")).to_have_count(8)
         for i in range(8):
             term = sheet.locator(".ref-term").nth(i)
@@ -405,6 +412,11 @@ def salbutamol_training(browser, url):
     expect(card.locator("ol li")).to_have_text(["Кардиогенный шок", "Острая декомпенсация хронической сердечной недостаточности"])
     info.click()
     expect(sheet.locator(".ref-forms td")).to_have_text(["Порошок 0,25 г во флаконах № 5", "внутривенно капельно"])
+    sheet.locator(".class-link").click()
+    expect(sheet.locator(".class-tree .selected text").last).to_have_text("β₁")
+    expect(sheet.locator(".class-tree .leaf text")).to_have_text("Добутамин")
+    page.keyboard.press("Escape")
+    expect(sheet.locator(".class-link")).to_be_focused()
     expect(sheet.locator(".ref-term")).to_have_count(14)
     expect(sheet.locator("ol")).not_to_contain_text("инфаркт")
     sheet.get_by_text("Недавний инфаркт миокарда", exact=True).click()

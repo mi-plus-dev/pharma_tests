@@ -1748,7 +1748,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v257';
+const APP_VERSION = 'v258';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -2005,15 +2005,48 @@ const referenceListItems = items => items.map(item => `<li>${esc(item)}</li>`).j
 function referenceIndications(details){
   return `<div class="fact"><dt>Показания к применению</dt><dd>${esc(details.indicationNote || '')}<ol>${referenceListItems(details.indications)}</ol></dd></div>`;
 }
+function classificationFact(d, details){
+  if(!details.tree) return facts([['Классификация',details.classification]]);
+  return `<div class="fact class-fact"><dt><button type="button" class="class-link" data-act="classTree"
+    data-d="${DB_INDEX.get(d)}" aria-haspopup="dialog" aria-label="Классификация. Открыть древо классификации">Классификация</button></dt>
+    <dd>${esc(details.classification)}</dd></div>`;
+}
+function classificationTree(d){
+  const b2 = REFERENCE_DETAILS[d[0]].tree==='β₂';
+  const branch = b2 ? 'β₂ → Короткого действия' : 'β₁';
+  const node = (label,x,y,w,h,size,active=false,display=false,drug=false) => `
+    <g class="${drug ? 'leaf' : active ? 'selected' : ''}">
+      <rect x="${x-w/2}" y="${y}" width="${w}" height="${h}" rx="${drug ? 13 : 9}"/>
+      <text x="${x}" y="${y+h/2+size*.35}" font-size="${size}"${display ? ' class="display"' : ''}>${esc(label)}</text>
+    </g>`;
+  return `<svg id="treePath" class="class-tree" viewBox="0 0 420 ${b2 ? 330 : 268}" role="img" text-anchor="middle"
+    aria-label="Адреномиметики → β-адреномиметики → ${branch} → ${esc(d[0])}">
+    <g fill="none" stroke="var(--edge)" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M68 74V60H344V74M68 109V126H39V141M68 126H97V141M159 141V126H261V141${b2 ? 'M210 194H292V212' : 'M210 126V141'}"/>
+      <path d="M210 43${b2 ? 'V194H136V212M136 248V274' : 'V126H159V212'}" stroke="var(--accent)" stroke-width="3"/>
+    </g>
+    ${node('Адреномиметики',210,12,168,33,12,true,true)}
+    ${node('α-адреномиметики',68,74,120,35,11.4)}
+    ${node('β-адреномиметики',210,74,120,35,11.4,true)}
+    ${node('α,β-адреномиметики',344,74,132,35,11.4)}
+    ${node('α₁',39,141,48,31,15)}
+    ${node('α₂',97,141,48,31,15)}
+    ${node('β₁',159,141,44,31,15,!b2)}
+    ${node('β₂',210,141,44,31,15,b2)}
+    ${node('β₁,₂',261,141,44,31,15)}
+    ${b2 ? node('Короткого действия',136,212,144,36,12.1,true) + node('Длительного действия',292,212,148,36,11.7) : ''}
+    ${node(d[0],b2 ? 136 : 159,b2 ? 274 : 212,182,41,14,true,true,true)}
+  </svg>`;
+}
 function referenceFacts(d, {practice=false} = {}){
   const details = REFERENCE_DETAILS[d[0]];
-  const rows = practice ? [] : [['Классификация',details.classification]];
-  rows.push(['Механизм действия',practice ? details.practiceMechanism : details.mechanism]);
+  const rows = [['Механизм действия',practice ? details.practiceMechanism : details.mechanism]];
   const terms = group => details[group].map(({term}, index) =>
     `<li><button type="button" class="ref-term" aria-haspopup="dialog"
       data-act="refReason" data-d="${DB_INDEX.get(d)}" ${practice ? 'data-practice' : ''} data-group="${group}" data-index="${index}">${esc(term)}</button></li>`
   ).join('');
   return `<dl class="facts ref-article">
+    ${practice ? '' : classificationFact(d,details)}
     ${facts(rows)}
     ${referenceIndications(details)}
     <div class="fact"><dt>Побочные эффекты</dt><dd><ul>${referenceListItems(details.sideEffects)}</ul></dd></div>
@@ -2233,9 +2266,9 @@ function studyCardFacts(d){
   const aliases = INFO[d[0]]?.s;
   const names = aliases ? `<p class="ref-alias card-alias">${esc(aliases)}</p>` : '';
   if(!details) return names + recipe + drugFacts(d, false, true);
-  const rows = [['Классификация', details.classification]];
+  const rows = [];
   if(details.cardMechanism) rows.push(['Механизм действия', details.cardMechanism]);
-  return `${names}${recipe}<dl class="facts ref-article">${facts(rows)}${referenceIndications(details)}</dl>`;
+  return `${names}${recipe}<dl class="facts ref-article">${classificationFact(d,details)}${facts(rows)}${referenceIndications(details)}</dl>`;
 }
 function viewCards(){
   const b = cardSet(cards.block), n = b.items.length;
@@ -3757,6 +3790,11 @@ function setInert(key, on){
   const app = document.querySelector('.app');
   if(app) app.inert = inertState.sheet || inertState.tour;
 }
+function rememberArticle(el){
+  if(sheetRoot.contains(el)){
+    parentArticle = {overlay:sheetRoot.firstElementChild, opener:sheetOpener, term:el, scroll:el.closest('.sheet').scrollTop};
+  }
+}
 function openSheet(inner, {centered = false} = {}){
   onConfirm = null;
   sheetOpener = document.activeElement;
@@ -3944,14 +3982,25 @@ const ACTIONS = {
   },
   drug: el => openDrug(DB[+el.dataset.d]),
   refAliases: toggleReferenceAliases,
+  classTree: el => {
+    rememberArticle(el);
+    openSheet(`<h2 class="sheet-title" id="sheetTitle">Древо классификации</h2>
+      <div class="tree-viewport"><button class="tree-zoom" type="button" data-act="treeZoom"
+        aria-label="Увеличить схему" aria-describedby="treePath" aria-pressed="false">${classificationTree(DB[+el.dataset.d])}</button></div>
+      ${CLOSE_BTN}`, {centered:true});
+  },
+  treeZoom: el => {
+    const zoom = el.getAttribute('aria-pressed')!=='true';
+    el.setAttribute('aria-pressed',String(zoom));
+    const box = el.parentElement;
+    box.scrollLeft = (box.scrollWidth-box.clientWidth)/2;
+  },
   refReason: el => {
     const {group, index} = el.dataset;
     const item = REFERENCE_DETAILS[DB[+el.dataset.d][0]][group][index];
     const {term} = item;
     const reason = el.hasAttribute('data-practice') && item.practiceReason || item.reason;
-    if(sheetRoot.contains(el)){
-      parentArticle = {overlay:sheetRoot.firstElementChild, opener:sheetOpener, term:el, scroll:el.closest('.sheet').scrollTop};
-    }
+    rememberArticle(el);
     openSheet(`<h2 class="sheet-title ref-reason-title" id="sheetTitle">${esc(term)}</h2>
       <p class="ref-reason">${esc(reason)}</p>${CLOSE_BTN}`, {centered:true});
   },
