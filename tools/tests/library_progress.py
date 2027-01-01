@@ -334,7 +334,7 @@ def salbutamol_training(browser, url):
     def full(article):
         expect(article.locator(".ref-forms td")).to_have_text(["0,002 таб.", "внутрь", "Аэрозоль", "ингаляционно"])
         expect(article).to_contain_text("Селективный β₂-адреномиметик короткого действия")
-        expect(article).to_contain_text("активация протеинкиназы А")
+        expect(article).to_contain_text("Стимуляция рецептора запускает каскад реакций → активация аденилатциклазы")
         expect(article.locator("ul:not(.ref-terms) li")).to_have_text(["Гипокалиемия", "Тремор", "Тахикардия", "Снижение диастолического давления"])
         expect(article).not_to_contain_text("Фармакокинетика")
         assert article.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
@@ -347,7 +347,7 @@ def salbutamol_training(browser, url):
         info.click()
         expect(sheet.locator("dt")).to_have_text(["Механизм действия", "Показания к применению",
                                                 "Побочные эффекты", "Противопоказания"])
-        expect(sheet).to_contain_text("активация протеинкиназы А")
+        expect(sheet).to_contain_text("Стимуляция рецептора запускает каскад реакций → активация аденилатциклазы")
         if mode == "semWrite":
             expect(sheet).not_to_contain_text("Salbutamoli")
             expect(sheet).not_to_contain_text("Вентолин")
@@ -424,6 +424,7 @@ def salbutamol_training(browser, url):
     expect(page.locator(".class-tree .leaf path")).to_be_visible()
     page.keyboard.press("Escape")
     expect(sheet.locator(".class-link")).to_be_focused()
+    expect(sheet).to_contain_text("Стимуляция рецептора запускает каскад реакций → активация аденилатциклазы")
     expect(sheet.locator(".ref-term")).to_have_count(14)
     expect(sheet.locator("ol")).not_to_contain_text("инфаркт")
     sheet.get_by_text("Недавний инфаркт миокарда", exact=True).click()
