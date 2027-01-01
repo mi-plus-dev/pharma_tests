@@ -16,7 +16,7 @@ def drag(page, target, distance, *, hold=False):
     page.wait_for_timeout(225)
 
 
-def native_touch(page, target, distance, *, hold=False):
+def native_touch(page, target, distance, *, hold=False, dy=0):
     box = target.bounding_box()
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     session = page.context.new_cdp_session(page)
@@ -25,11 +25,50 @@ def native_touch(page, target, distance, *, hold=False):
         if hold:
             page.wait_for_timeout(650)
         for step in range(1,7):
-            session.send("Input.dispatchTouchEvent", {"type":"touchMove", "touchPoints":[{"x":x+distance*step/6, "y":y}]})
+            session.send("Input.dispatchTouchEvent", {"type":"touchMove", "touchPoints":[{"x":x+distance*step/6, "y":y+dy*step/6}]})
+        if dy:
+            page.wait_for_timeout(120)  # Stop before release so momentum doesn't affect the next gesture.
         session.send("Input.dispatchTouchEvent", {"type":"touchEnd", "touchPoints":[]})
         page.wait_for_timeout(225)
     finally:
         session.detach()
+
+
+def verify_study_swipes(page, chromium):
+    page.set_viewport_size({"width": 360, "height": 660})
+    pos = page.evaluate("""() => {
+        cards.pos = DB.findIndex(d => d[0] === 'Сальбутамол');
+        render();
+        return cards.pos;
+    }""")
+    assert pos > 0
+    card = page.locator(".card-study")
+    recipe = card.locator(".rxd .v").first
+    swipe = native_touch if chromium else drag
+    # Native scrolling in either nested prescription container used to cancel the swipe.
+    swipe(page, recipe, -100)
+    assert page.evaluate("cards.pos") == pos + 1
+    swipe(page, card.locator(".blank"), 100)
+    assert page.evaluate("cards.pos") == pos
+    if chromium:
+        native_touch(page, recipe, 10, dy=-105)
+        assert page.evaluate("[scrollY > 0, cards.pos]") == [True, pos]
+    page.evaluate("scrollTo({top:document.body.scrollHeight,behavior:'instant'})")
+    assert page.evaluate("scrollY") > 0
+    swipe(page, card.locator(".fact").last, -100)
+    assert page.evaluate("[cards.pos, scrollY]") == [pos + 1, 0]
+    # Even during the entry animation the next short flick must reach the new card.
+    positions = page.evaluate("""() => [-36, -36, 36].map(dx => {
+        const card = document.querySelector('.card-study');
+        const send = (type, x) => card.dispatchEvent(new PointerEvent(type, {
+            bubbles:true, pointerId:33, pointerType:'touch', isPrimary:true, clientX:x, clientY:220
+        }));
+        send('pointerdown', 165);
+        send('pointerup', 165 + dx);
+        return cards.pos;
+    })""")
+    assert positions == [pos + 2, pos + 3, pos + 2], positions
+    page.set_viewport_size({"width": 390, "height": 820})
 
 
 def mouse_drag(page, target, distance):
@@ -164,6 +203,7 @@ def verify(page, url, chromium):
         native_touch(page, title, 105, hold=True)
         assert page.evaluate("cards.pos") == 1
         page.evaluate("getSelection().removeAllRanges()")
+    verify_study_swipes(page, chromium)
     page.evaluate("go('write')")
     name = page.locator("#f-latin")
     name.fill("Labetaloli")

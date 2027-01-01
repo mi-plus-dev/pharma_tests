@@ -1748,7 +1748,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v255';
+const APP_VERSION = 'v256';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -3718,11 +3718,11 @@ function draw(){
   if(key!==drawnKey){
     const sameScreen = drawnKey.split('|').slice(0,2).join('|') === key.split('|').slice(0,2).join('|');
     drawnKey = key;
-    if(sameScreen && keepY > 0){
+    if(sameScreen && mode!=='groupCards' && keepY > 0){
       // следующий вопрос того же экрана: остаёмся на месте и плавно поднимаемся вверх
       if(Math.abs(scrollY - keepY) > 1) scrollTo({top:keepY, behavior:'instant'});
       glideToTop();
-    } else if(scrollY > 0) scrollTo({top:0, behavior:'instant'});   // другой экран — сразу с начала
+    } else if(scrollY > 0) scrollTo({top:0, behavior:'instant'});   // новая учебная карточка или другой экран
   }
   else if(Math.abs(scrollY - keepY) > 1) scrollTo({top:keepY, behavior:'instant'});   // тот же вопрос (например, после «Проверить») — экран не двигаем
   fitRx();
@@ -3738,7 +3738,9 @@ function draw(){
   if(enterDir){
     const el = view.querySelector('.card');
     if(el && el.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-      cardEntries.set(el, el.animate([{transform:`translateX(${enterDir*48}px)`, opacity:0}, {transform:'none', opacity:1}], {duration:220, easing:'ease-out'}));
+      const study = mode==='groupCards';
+      const from = study ? {transform:`translateX(${enterDir*32}px)`} : {transform:`translateX(${enterDir*48}px)`, opacity:0};
+      cardEntries.set(el, el.animate([from, {transform:'none', opacity:1}], {duration:study ? 140 : 220, easing:'ease-out'}));
     }
     enterDir = 0;
   }
@@ -4415,6 +4417,7 @@ function swipeConfig(){
 }
 (function(){
   const SWIPE_DISTANCE = 48, FLICK_DISTANCE = 40, FLICK_MS = 160, HOLD_MS = 350;
+  const STUDY_SWIPE_DISTANCE = 40, STUDY_FLICK_DISTANCE = 34;
   let startedAt = 0, onButton = false, peak = 0;
   let el = null, cfg = null, sx = 0, sy = 0, dx = 0, active = false, locked = false, pid = null, suppress = false;
   function followPointer(){
@@ -4491,6 +4494,11 @@ function swipeConfig(){
     const dir = commit && dx<0 && cfg.canNext ? 1 : commit && dx>0 && cfg.canPrev ? -1 : 0;
     if(dir){
       const move = dir>0 ? cfg.next : cfg.prev;
+      // В колоде сразу принимаем следующий жест, даже пока новая карточка въезжает.
+      if(mode==='groupCards'){
+        enterDir = dir; move(); enterDir = 0;
+        return;
+      }
       const card = el;
       const input = document.activeElement;
       if(card.contains(input) && input.matches('input, textarea')) input.blur();
@@ -4517,7 +4525,10 @@ function swipeConfig(){
   document.addEventListener('pointerup', e => {
     if(!active || e.pointerId!==pid) return;
     // Быстрый жест может закончиться до первого полного pointermove.
-    const threshold = e.timeStamp-startedAt < FLICK_MS ? FLICK_DISTANCE : SWIPE_DISTANCE;
+    const flick = e.timeStamp-startedAt < FLICK_MS;
+    const threshold = mode==='groupCards' && e.pointerType==='touch'
+      ? (flick ? STUDY_FLICK_DISTANCE : STUDY_SWIPE_DISTANCE)
+      : (flick ? FLICK_DISTANCE : SWIPE_DISTANCE);
     if(locked || Math.abs(e.clientX-sx)>=threshold) trackPointer(e);
     // Возврат хотя бы на половину пути отменяет перелистывание даже за порогом.
     const distance = Math.abs(dx);
@@ -4659,8 +4670,12 @@ function fitRx(){
     const normalSize = parseFloat(getComputedStyle(box).fontSize);
     box.classList.add('is-fitting');
     const fits = min => {
-      let size = normalSize;
-      while(box.scrollWidth > width + 1 && size > min){
+      const measured = box.scrollWidth;
+      if(measured <= width + 1 || normalSize <= min) return measured <= width + 1;
+      // Сразу оцениваем кегль по ширине строки и уточняем с шагом в полпикселя.
+      let size = Math.max(min, Math.ceil(normalSize * (width + 1) / measured * 2) / 2);
+      box.style.fontSize = `${size}px`;
+      while(size > min && box.scrollWidth > width + 1){
         size = Math.max(min, size - 0.5);
         box.style.fontSize = `${size}px`;
       }
