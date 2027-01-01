@@ -1748,7 +1748,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v260';
+const APP_VERSION = 'v261';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -2044,7 +2044,7 @@ function classificationTree(d){
 }
 function referenceFacts(d, {practice=false} = {}){
   const details = REFERENCE_DETAILS[d[0]];
-  const rows = [['Механизм действия',practice ? details.practiceMechanism : details.mechanism]];
+  const rows = [['Механизм действия',practice && details.practiceMechanism ? details.practiceMechanism : details.mechanism]];
   const terms = group => details[group].map(({term}, index) =>
     `<li><button type="button" class="ref-term" aria-haspopup="dialog"
       data-act="refReason" data-d="${DB_INDEX.get(d)}" ${practice ? 'data-practice' : ''} data-group="${group}" data-index="${index}">${esc(term)}</button></li>`

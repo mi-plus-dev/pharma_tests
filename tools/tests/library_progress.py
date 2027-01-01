@@ -331,10 +331,11 @@ def salbutamol_training(browser, url):
     page.set_default_timeout(4000)
     sheet = page.locator("#sheetRoot .sheet")
     info = page.locator(".btn-info")
+    mechanism = "В терапевтических дозах сальбутамол преимущественно стимулирует β2-адренорецепторы гладкой мускулатуры бронхов, сопряженные с Gs-белком.\n\nСтимуляция рецептора запускает каскад реакций → активация аденилатциклазы → ↑ концентрации цАМФ → активация протеинкиназы А → снижение фосфорилирования лёгких цепей миозина → ослабление взаимодействия миозина с актином → расслабление ГМК бронхов. В результате оказывается непродолжительное (4-6 ч) бронхорасширяющее действие с быстрым наступлением эффекта (5 мин). Предупреждает и купирует бронхоспазм."
     def full(article):
         expect(article.locator(".ref-forms td")).to_have_text(["0,002 таб.", "внутрь", "Аэрозоль", "ингаляционно"])
         expect(article).to_contain_text("Селективный β₂-адреномиметик короткого действия")
-        expect(article).to_contain_text("Стимуляция рецептора запускает каскад реакций → активация аденилатциклазы")
+        assert article.locator(".fact").filter(has_text="Механизм действия").locator("dd").text_content() == mechanism
         expect(article.locator("ul:not(.ref-terms) li")).to_have_text(["Гипокалиемия", "Тремор", "Тахикардия", "Снижение диастолического давления"])
         expect(article).not_to_contain_text("Фармакокинетика")
         assert article.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
@@ -347,7 +348,7 @@ def salbutamol_training(browser, url):
         info.click()
         expect(sheet.locator("dt")).to_have_text(["Механизм действия", "Показания к применению",
                                                 "Побочные эффекты", "Противопоказания"])
-        expect(sheet).to_contain_text("Стимуляция рецептора запускает каскад реакций → активация аденилатциклазы")
+        assert sheet.locator(".fact").filter(has_text="Механизм действия").locator("dd").text_content() == mechanism
         if mode == "semWrite":
             expect(sheet).not_to_contain_text("Salbutamoli")
             expect(sheet).not_to_contain_text("Вентолин")
