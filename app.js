@@ -1748,7 +1748,7 @@ function viewMenu(){
 // Подвал главного экрана: © · Обратная связь · Официальный сайт
 // Заполните нужное — пустое не показывается; если пусто всё, подвала нет
 const COPYRIGHT_NAME = '';   // например: 'Иванов И. И.' → «© 2026 Иванов И. И.»
-const APP_VERSION = 'v258';
+const APP_VERSION = 'v259';
 const feedbackQueue='pharma-feedback-v1:';
 async function submitFeedback(data,owner){
   if(owner!==studyOwner()) throw Error();
@@ -2007,23 +2007,24 @@ function referenceIndications(details){
 }
 function classificationFact(d, details){
   if(!details.tree) return facts([['Классификация',details.classification]]);
-  return `<div class="fact class-fact"><dt><button type="button" class="class-link" data-act="classTree"
-    data-d="${DB_INDEX.get(d)}" aria-haspopup="dialog" aria-label="Классификация. Открыть древо классификации">Классификация</button></dt>
-    <dd>${esc(details.classification)}</dd></div>`;
+  return `<div class="fact"><dt>Классификация</dt>
+    <dd>${esc(details.classification)} <button type="button" class="class-link" data-act="classTree"
+      data-d="${DB_INDEX.get(d)}" aria-haspopup="dialog" aria-label="(см. фото) — открыть древо классификации">(см. фото)</button></dd></div>`;
 }
 function classificationTree(d){
   const b2 = REFERENCE_DETAILS[d[0]].tree==='β₂';
+  const xDrug = b2 ? 136 : 159, yDrug = b2 ? 248 : 172;
   const branch = b2 ? 'β₂ → Короткого действия' : 'β₁';
-  const node = (label,x,y,w,h,size,active=false,display=false,drug=false) => `
-    <g class="${drug ? 'leaf' : active ? 'selected' : ''}">
-      <rect x="${x-w/2}" y="${y}" width="${w}" height="${h}" rx="${drug ? 13 : 9}"/>
+  const node = (label,x,y,w,h,size,active=false,display=false) => `
+    <g class="${active ? 'selected' : ''}">
+      <rect x="${x-w/2}" y="${y}" width="${w}" height="${h}" rx="9"/>
       <text x="${x}" y="${y+h/2+size*.35}" font-size="${size}"${display ? ' class="display"' : ''}>${esc(label)}</text>
     </g>`;
-  return `<svg id="treePath" class="class-tree" viewBox="0 0 420 ${b2 ? 330 : 268}" role="img" text-anchor="middle"
+  return `<svg id="treePath" class="class-tree" viewBox="0 0 420 ${yDrug+65}" role="img" text-anchor="middle"
     aria-label="Адреномиметики → β-адреномиметики → ${branch} → ${esc(d[0])}">
     <g fill="none" stroke="var(--edge)" stroke-width="1.6" stroke-linejoin="round">
       <path d="M68 74V60H344V74M68 109V126H39V141M68 126H97V141M159 141V126H261V141${b2 ? 'M210 194H292V212' : 'M210 126V141'}"/>
-      <path d="M210 43${b2 ? 'V194H136V212M136 248V274' : 'V126H159V212'}" stroke="var(--accent)" stroke-width="3"/>
+      <path d="M210 43${b2 ? 'V194H136V212' : 'V126H159V141'}" stroke="var(--accent)" stroke-width="3"/>
     </g>
     ${node('Адреномиметики',210,12,168,33,12,true,true)}
     ${node('α-адреномиметики',68,74,120,35,11.4)}
@@ -2035,7 +2036,10 @@ function classificationTree(d){
     ${node('β₂',210,141,44,31,15,b2)}
     ${node('β₁,₂',261,141,44,31,15)}
     ${b2 ? node('Короткого действия',136,212,144,36,12.1,true) + node('Длительного действия',292,212,148,36,11.7) : ''}
-    ${node(d[0],b2 ? 136 : 159,b2 ? 274 : 212,182,41,14,true,true,true)}
+    <g class="leaf" transform="translate(${xDrug} ${yDrug})">
+      <path d="M0 0V25M-5 20L0 25L5 20" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text y="46" font-size="12.1">${esc(d[0])}</text>
+    </g>
   </svg>`;
 }
 function referenceFacts(d, {practice=false} = {}){

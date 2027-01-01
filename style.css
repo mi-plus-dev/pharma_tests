@@ -1258,9 +1258,7 @@ html[data-theme="dark"] .victory{--bubble:rgba(95,174,240,.15)}
 #fbReplies .my-meta{border-top:1px solid var(--line);padding-top:10px}
 
 /* Древо классификации */
-.class-fact{position:relative}
-.class-link{padding:0;border:0;background:none;color:var(--accent);font:inherit;text-decoration:underline dashed 1px;text-underline-offset:4px}
-.class-link::after{content:"";position:absolute;inset:0}
+.class-link{white-space:nowrap;padding:0;border:0;background:none;color:var(--accent);font:inherit;text-decoration:underline dashed 1px;text-underline-offset:4px}
 .tree-viewport{overflow:auto;margin:12px -12px 16px;border-radius:12px;background:var(--paper)}
 .tree-zoom{display:block;width:100%;border:0;padding:0;background:none;cursor:zoom-in}
 .tree-zoom[aria-pressed=true]{width:180%;cursor:zoom-out}
@@ -1270,6 +1268,5 @@ html[data-theme="dark"] .victory{--bubble:rgba(95,174,240,.15)}
 .class-tree .display{font-family:var(--display)}
 .class-tree .selected rect{fill:var(--green);stroke:none}
 .class-tree .selected text{fill:white;font-weight:700}
-.class-tree .leaf rect{fill:#4cc9a0;stroke:none}
-.class-tree .leaf text{fill:#182721;font-weight:700}
-html[data-theme="dark"] .class-tree g:not([class~="selected"]):not(.leaf)>rect{stroke:var(--hardc)}
+.class-tree .leaf text{font-weight:700}
+html[data-theme="dark"] .class-tree g:not(.selected)>rect{stroke:var(--hardc)}
